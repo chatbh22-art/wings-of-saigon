@@ -1,0 +1,4176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wings of Saigon — 3D Eagle Flight over Ho Chi Minh City</title>
+  <meta name="description" content="Soar freely as a golden-brown eagle over a stylized 3D golden-hour recreation of Ho Chi Minh City (Saigon), Vietnam." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231d1518' stroke='%23f6c46b' stroke-width='3'/%3E%3Cpath d='M10 35c10-10 18-12 22-4 4-8 12-6 22 4-10-1-16 2-22 9-6-7-12-10-22-9z' fill='%23f6c46b'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --gold: #f6c46b;
+      --gold-bright: #ffe1a3;
+      --gold-dim: rgba(246, 196, 107, 0.36);
+      --glass-bg: rgba(22, 16, 18, 0.44);
+      --glass-border: rgba(255, 224, 178, 0.22);
+      --text-main: #fff8ee;
+      --text-soft: rgba(255, 240, 218, 0.72);
+      --emerald: #4dd9a4;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b1620;
+      font-family: var(--font-sans);
+      color: var(--text-main);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Subtle atmospheric edge shimmer on thermal updraft */
+    #thermal-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+      background: radial-gradient(circle at 50% 50%, transparent 48%, rgba(255, 226, 138, 0.24) 84%, rgba(120, 232, 220, 0.32) 100%);
+      z-index: 4;
+    }
+
+    /* Subtle speed vignette during dive */
+    #dive-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(18, 12, 18, 0.42) 100%);
+      z-index: 3;
+    }
+
+    /* Title overlay floating cleanly over live golden-hour Saigon */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(16, 12, 20, 0.16) 0%, rgba(16, 12, 20, 0.06) 45%, rgba(16, 12, 20, 0.34) 100%);
+      transition: opacity 0.65s ease, visibility 0.65s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .title-card {
+      text-align: center;
+      padding: 36px 48px 34px;
+      border-radius: 22px;
+      background: rgba(24, 17, 20, 0.32);
+      border: 1px solid rgba(255, 224, 178, 0.24);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.34);
+      max-width: 92vw;
+    }
+
+    .title-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 12px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .title-heading {
+      font-size: clamp(34px, 6vw, 62px);
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      line-height: 1.06;
+      color: #fff9f0;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+      margin-bottom: 12px;
+    }
+
+    .title-subtitle {
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      color: rgba(255, 244, 228, 0.86);
+      margin-bottom: 28px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    #fly-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 232, 184, 0.65);
+      background: linear-gradient(135deg, rgba(242, 168, 72, 0.92), rgba(214, 118, 48, 0.92));
+      color: #1f1209;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      padding: 15px 52px 15px 56px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 10px 32px rgba(214, 118, 48, 0.42), inset 0 1px 0 rgba(255, 248, 228, 0.55);
+      transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    #fly-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 14px 40px rgba(235, 145, 62, 0.56), inset 0 1px 0 rgba(255, 250, 235, 0.7);
+      filter: brightness(1.06);
+    }
+
+    #fly-btn:active {
+      transform: translateY(0) scale(0.99);
+    }
+
+    /* In-flight HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #hud.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /* Top-left telemetry */
+    #telemetry {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      padding: 12px 16px 10px;
+      border-radius: 14px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
+      min-width: 214px;
+    }
+
+    .tele-row {
+      display: flex;
+      gap: 18px;
+      align-items: baseline;
+    }
+
+    .tele-stat {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tele-label {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-soft);
+      margin-bottom: 2px;
+    }
+
+    .tele-val {
+      font-size: 18px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+
+    .tele-val.gold {
+      color: var(--gold-bright);
+    }
+
+    .tele-unit {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-soft);
+      margin-left: 2px;
+    }
+
+    .tele-meta {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(255, 224, 178, 0.14);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: rgba(255, 236, 206, 0.8);
+      text-transform: uppercase;
+    }
+
+    /* Top-right compass minimap */
+    #compass-wrap {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #minimap {
+      width: 144px;
+      height: 144px;
+      border-radius: 50%;
+      background: rgba(18, 14, 18, 0.52);
+      border: 1px solid rgba(255, 224, 178, 0.28);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    #hud-nearest {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--gold-bright);
+      text-transform: uppercase;
+      white-space: nowrap;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      max-width: 210px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Top-center discovery toast */
+    #toast {
+      position: absolute;
+      top: 26px;
+      left: 50%;
+      transform: translate(-50%, -18px);
+      padding: 12px 24px;
+      border-radius: 14px;
+      background: rgba(22, 16, 18, 0.68);
+      border: 1px solid rgba(246, 196, 107, 0.48);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      max-width: min(420px, 84vw);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #toast-kicker {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    #toast-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #fff9f0;
+    }
+
+    #toast-sub {
+      font-size: 12px;
+      color: var(--text-soft);
+      margin-top: 2px;
+    }
+
+    /* Bottom-left toggleable control legend */
+    #controls-legend {
+      position: absolute;
+      bottom: 18px;
+      left: 18px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size: 11px;
+      line-height: 1.65;
+      color: rgba(255, 244, 228, 0.86);
+      display: grid;
+      grid-template-columns: auto auto;
+      column-gap: 14px;
+      row-gap: 2px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #controls-legend.collapsed {
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+    }
+
+    .kbd {
+      display: inline-block;
+      min-width: 20px;
+      padding: 0 5px;
+      margin-right: 4px;
+      border-radius: 4px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-align: center;
+      background: rgba(255, 242, 218, 0.16);
+      border: 1px solid rgba(255, 224, 178, 0.28);
+      color: var(--gold-bright);
+    }
+
+    /* Bottom-right quick actions */
+    #quick-actions {
+      position: absolute;
+      bottom: 18px;
+      right: 18px;
+      display: flex;
+      gap: 7px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      max-width: 320px;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 8px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(48, 34, 32, 0.68);
+      border-color: rgba(246, 196, 107, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .hud-btn.active {
+      background: rgba(242, 168, 72, 0.28);
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+
+    /* Subtle mouse-steer center reticle */
+    #mouse-reticle {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 28px;
+      height: 28px;
+      margin: -14px 0 0 -14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 224, 178, 0.42);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      z-index: 6;
+    }
+
+    #mouse-reticle::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      margin: -2px 0 0 -2px;
+      border-radius: 50%;
+      background: var(--gold-bright);
+    }
+
+    #mouse-reticle.visible {
+      opacity: 1;
+    }
+
+    /* Subtle perch prompt pill */
+    #perch-prompt {
+      position: absolute;
+      bottom: 26px;
+      left: 50%;
+      transform: translate(-50%, 10px);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(18, 16, 26, 0.72);
+      border: 1px solid rgba(114, 240, 224, 0.55);
+      color: #e8fffb;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.34);
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #perch-prompt.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #perch-prompt strong {
+      color: var(--gold-bright);
+    }
+
+    @media (max-width: 680px) {
+      #telemetry { min-width: 170px; padding: 9px 12px; }
+      .tele-val { font-size: 15px; }
+      #minimap { width: 108px; height: 108px; }
+      #controls-legend { display: none; }
+      #quick-actions { gap: 5px; }
+      .hud-btn { padding: 7px 8px; font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="dive-vignette"></div>
+  <div id="thermal-glow"></div>
+  <div id="mouse-reticle"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">Ho Chi Minh City &middot; Free Flight</div>
+      <h1 class="title-heading">WINGS OF SAIGON</h1>
+      <p class="title-subtitle">Soar across the Saigon River, District 1, and Landmark 81</p>
+      <button id="fly-btn" type="button">FLY</button>
+    </div>
+  </div>
+
+  <!-- Minimalist In-Flight HUD -->
+  <div id="hud">
+    <div id="telemetry">
+      <div class="tele-row">
+        <div class="tele-stat">
+          <span class="tele-label">Altitude</span>
+          <span class="tele-val"><span id="hud-alt">175</span><span class="tele-unit">m</span></span>
+        </div>
+        <div class="tele-stat">
+          <span class="tele-label">Speed</span>
+          <span class="tele-val"><span id="hud-speed">122</span><span class="tele-unit">km/h</span></span>
+        </div>
+        <div class="tele-stat">
+          <span class="tele-label">Found</span>
+          <span class="tele-val gold" id="hud-landmarks">0 / 14</span>
+        </div>
+      </div>
+      <div class="tele-meta">
+        <span id="hud-cam">Chase Cam</span>
+        <span id="hud-mood">Golden Hour</span>
+      </div>
+    </div>
+
+    <div id="toast">
+      <div id="toast-kicker">Landmark Discovered</div>
+      <div id="toast-title"></div>
+      <div id="toast-sub"></div>
+    </div>
+
+    <div id="compass-wrap">
+      <canvas id="minimap" width="288" height="288"></canvas>
+      <div id="hud-nearest">Bitexco &middot; 200m</div>
+    </div>
+
+    <div id="perch-prompt">Press <strong>P</strong> to Perch</div>
+
+    <div id="controls-legend">
+      <div><span class="kbd">W/S</span> Dive / Climb</div>
+      <div><span class="kbd">A/D</span> Bank &amp; Turn</div>
+      <div><span class="kbd">Space</span> Wing Flap</div>
+      <div><span class="kbd">Shift</span> Dive Tuck</div>
+      <div><span class="kbd">P</span> Perch / Launch</div>
+      <div><span class="kbd">M</span> Mouse Steer</div>
+      <div><span class="kbd">C</span> Camera Mode</div>
+      <div><span class="kbd">E</span> Time of Day</div>
+      <div><span class="kbd">R</span> Reset Flight</div>
+      <div><span class="kbd">H</span> Toggle Help</div>
+    </div>
+
+    <div id="quick-actions">
+      <button class="hud-btn" id="btn-perch" type="button" style="display:none">Perch [P]</button>
+      <button class="hud-btn" id="btn-mouse" type="button">Mouse [M]</button>
+      <button class="hud-btn" id="btn-cam" type="button">Cam [C]</button>
+      <button class="hud-btn" id="btn-mood" type="button">Mood [E]</button>
+      <button class="hud-btn" id="btn-mute" type="button">Audio</button>
+      <button class="hud-btn" id="btn-reset" type="button">Reset [R]</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    // =========================================================================
+    // 1. DETERMINISTIC RNG & CORE UTILITIES
+    // =========================================================================
+    let _seed = 19750430;
+    function rand() {
+      _seed = (_seed * 1664525 + 1013904223) >>> 0;
+      return _seed / 4294967296;
+    }
+    function randRange(a, b) {
+      return a + rand() * (b - a);
+    }
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : v > hi ? hi : v;
+    }
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+    function smoothstep(e0, e1, x) {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    // =========================================================================
+    // 2. SAIGON GEOGRAPHY — RIVER, CANAL, PARKS, EXCLUSIONS & COLLISION HASH
+    // =========================================================================
+    const riverControlPts = [
+      new THREE.Vector3(520, 0, -1950),
+      new THREE.Vector3(420, 0, -1420),
+      new THREE.Vector3(330, 0, -950),
+      new THREE.Vector3(270, 0, -520),
+      new THREE.Vector3(220, 0, -160),
+      new THREE.Vector3(200, 0, 120),
+      new THREE.Vector3(245, 0, 420),
+      new THREE.Vector3(420, 0, 900),
+      new THREE.Vector3(640, 0, 1400),
+      new THREE.Vector3(880, 0, 1950),
+    ];
+    const riverCurve = new THREE.CatmullRomCurve3(riverControlPts);
+
+    const RIVER_SAMPLES = 260;
+    const RIVER_Z_MIN = -1950;
+    const RIVER_Z_MAX = 1950;
+    const riverLUT = new Array(RIVER_SAMPLES);
+    for (let i = 0; i < RIVER_SAMPLES; i++) {
+      const t = i / (RIVER_SAMPLES - 1);
+      const p = riverCurve.getPoint(t);
+      const tan = riverCurve.getTangent(t);
+      const halfWidth = lerp(82, 108, t) + Math.sin(t * Math.PI * 3.0) * 6;
+      riverLUT[i] = { x: p.x, z: p.z, halfWidth, dx: tan.x / (tan.z || 1) };
+    }
+
+    function sampleRiver(z) {
+      const f = clamp((z - RIVER_Z_MIN) / (RIVER_Z_MAX - RIVER_Z_MIN), 0, 1) * (RIVER_SAMPLES - 1);
+      const i0 = Math.floor(f);
+      const i1 = Math.min(RIVER_SAMPLES - 1, i0 + 1);
+      const t = f - i0;
+      const a = riverLUT[i0];
+      const b = riverLUT[i1];
+      return {
+        x: lerp(a.x, b.x, t),
+        halfWidth: lerp(a.halfWidth, b.halfWidth, t),
+        dx: lerp(a.dx, b.dx, t),
+      };
+    }
+
+    function canalCenterZ(x) {
+      return 425 + Math.max(0, 165 - x) * 0.08 + 18 * Math.sin(x * 0.004);
+    }
+
+    const CANAL_HALF_WIDTH = 26;
+
+    // River islands (lush emerald retreats in north & south river bends)
+    const ISLANDS = [
+      { x: 560, z: -1350, rx: 46, rz: 96, rot: -0.18 },
+      { x: 620, z: 1080, rx: 52, rz: 108, rot: 0.25 },
+    ];
+
+    function insideIsland(x, z, pad = 0) {
+      for (let i = 0; i < ISLANDS.length; i++) {
+        const isl = ISLANDS[i];
+        const dx = x - isl.x;
+        const dz = z - isl.z;
+        const c = Math.cos(isl.rot), s = Math.sin(isl.rot);
+        const lx = dx * c - dz * s;
+        const lz = dx * s + dz * c;
+        const nx = lx / (isl.rx + pad);
+        const nz = lz / (isl.rz + pad);
+        if (nx * nx + nz * nz <= 1.0) return true;
+      }
+      return false;
+    }
+
+    function isInWater(x, z, pad = 0) {
+      const r = sampleRiver(z);
+      if (Math.abs(x - r.x) < r.halfWidth + pad) {
+        if (!insideIsland(x, z, -pad * 0.4)) return true;
+      }
+      if (x < 195 + pad) {
+        const cz = canalCenterZ(x);
+        if (Math.abs(z - cz) < CANAL_HALF_WIDTH + pad) return true;
+      }
+      return false;
+    }
+
+    function waterSignedDist(x, z) {
+      const r = sampleRiver(z);
+      let dRiver = Math.abs(x - r.x) - r.halfWidth;
+      if (insideIsland(x, z, 2)) {
+        dRiver = 18;
+      }
+      let dCanal = 9999;
+      if (x < 210) {
+        const cz = canalCenterZ(x);
+        dCanal = Math.max(Math.abs(z - cz) - CANAL_HALF_WIDTH, x - 195);
+      }
+      return Math.min(dRiver, dCanal);
+    }
+
+    // Parks (keep buildings out, populate generously with tropical trees)
+    const PARKS = [
+      { name: 'Tao Dan Park', x: -540, z: 40, rx: 105, rz: 145 },
+      { name: '23/9 Park', x: -460, z: 345, rx: 120, rz: 48 },
+      { name: 'Vinhomes Central Park', x: 185, z: -900, rx: 58, rz: 155 },
+      { name: 'Thu Thiem Riverfront', x: 405, z: 120, rx: 88, rz: 205 },
+      { name: 'Paris Commune Plaza', x: -210, z: -120, rx: 72, rz: 66 },
+      { name: 'Bach Dang Quay', x: 132, z: 120, rx: 28, rz: 185 },
+    ];
+
+    function inPark(x, z, pad = 0) {
+      for (const p of PARKS) {
+        if (Math.abs(x - p.x) < p.rx + pad && Math.abs(z - p.z) < p.rz + pad) return true;
+      }
+      return false;
+    }
+
+    // Major boulevards (keep buildings out, drive cars & line trees/lamps along them)
+    function isOnBoulevard(x, z) {
+      // Nguyen Hue walking street corridor (-125,60) -> (95,115)
+      if (x > -145 && x < 115) {
+        const t = (x - (-125)) / 220;
+        const ny = lerp(60, 115, clamp(t, 0, 1));
+        if (Math.abs(z - ny) < 26) return true;
+      }
+      // Le Loi / Vo Van Kiet / Dien Bien Phu / Riverside avenues
+      if (Math.abs(z - (-160)) < 20) return true; // Ba Son axis
+      if (Math.abs(z - (-520)) < 20) return true; // Thu Thiem bridge axis
+      if (Math.abs(z - 285) < 22 && x > -520 && x < 115) return true; // Ham Nghi / Ben Thanh
+      if (Math.abs(z - 40) < 16 && x > -680 && x < 110) return true; // Pasteur / Le Thanh Ton cross
+      if (Math.abs(x - (-150)) < 17 && z > -700 && z < 410) return true; // Pasteur N-S
+      if (Math.abs(x - (-340)) < 17 && z > -650 && z < 360) return true; // Nam Ky Khoi Nghia
+      if (Math.abs(x - (-540)) < 16 && z > -650 && z < 400) return true; // Cach Mang Thang 8
+      if (Math.abs(x - 105) < 18 && z > -1050 && z < 380) return true; // Ton Duc Thang riverside
+      // Thu Thiem main avenue
+      const r = sampleRiver(z);
+      if (Math.abs(x - (r.x + r.halfWidth + 42)) < 16 && z > -900 && z < 800) return true;
+      if (Math.abs(z - 390) < 14 && x > 140 && x < 720) return true;
+      return false;
+    }
+
+    // Landmark footprint exclusion zones (avoid placing procedural boxes inside icons)
+    const EXCLUSIONS = [
+      { x: 90, z: -920, r: 84 },   // Landmark 81
+      { x: -15, z: 230, r: 58 },   // Bitexco
+      { x: -230, z: -120, r: 54 }, // Notre-Dame Cathedral
+      { x: -155, z: -125, r: 44 }, // Central Post Office
+      { x: -310, z: 285, r: 62 },  // Ben Thanh Market
+      { x: -150, z: 45, r: 56 },   // City Hall
+      { x: -340, z: -20, r: 68 },  // Independence Palace
+      { x: 35, z: 435, r: 28 },    // Mong Bridge
+    ];
+
+    function inExclusion(x, z, pad = 0) {
+      for (const e of EXCLUSIONS) {
+        const dx = x - e.x, dz = z - e.z;
+        const rr = e.r + pad;
+        if (dx * dx + dz * dz < rr * rr) return true;
+      }
+      return false;
+    }
+
+    // Spatial hash grid for soft building collisions (cell size = 100m)
+    const HASH_CELL = 100;
+    const collisionHash = new Map();
+    function registerCollider(x, z, hw, hd, h) {
+      const minCX = Math.floor((x - hw - 10) / HASH_CELL);
+      const maxCX = Math.floor((x + hw + 10) / HASH_CELL);
+      const minCZ = Math.floor((z - hd - 10) / HASH_CELL);
+      const maxCZ = Math.floor((z + hd + 10) / HASH_CELL);
+      const col = { x, z, hw, hd, h };
+      for (let cx = minCX; cx <= maxCX; cx++) {
+        for (let cz = minCZ; cz <= maxCZ; cz++) {
+          const key = (cx + 100) * 1000 + (cz + 100);
+          let arr = collisionHash.get(key);
+          if (!arr) { arr = []; collisionHash.set(key, arr); }
+          arr.push(col);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 3. RENDERER, SCENE, LIGHTING MOODS, SKY DOME & PMREM
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xe69e70, 0.00048);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.6, 3600);
+    camera.position.set(110, 195, 510);
+
+    const MOODS = [
+      {
+        name: 'Golden Hour',
+        sunDir: new THREE.Vector3(-0.76, 0.16, -0.63).normalize(),
+        horizon: new THREE.Color('#ff7e47'),
+        mid: new THREE.Color('#d45d79'),
+        zenith: new THREE.Color('#163b73'),
+        sunColor: new THREE.Color('#fff2cc'),
+        sunGlow: new THREE.Color('#ff7c38'),
+        fogColor: new THREE.Color('#e88a5e'),
+        fogDensity: 0.00046,
+        dirColor: new THREE.Color('#ffbf82'),
+        dirIntensity: 3.15,
+        hemiSky: new THREE.Color('#80a8e0'),
+        hemiGround: new THREE.Color('#bf6f44'),
+        hemiIntensity: 1.12,
+        exposure: 1.10,
+        emissiveIntensity: 0.34,
+        nightFactor: 0.05,
+        sunsetFactor: 1.0,
+        neonIntensity: 0.12,
+        waterDeep: new THREE.Color('#154a54'),
+        waterShallow: new THREE.Color('#307d78'),
+        cloudTint: new THREE.Color('#ffccb0'),
+        cloudShadow: new THREE.Color('#a35d66'),
+        lampGlow: 0.65,
+      },
+      {
+        name: 'Bright Noon',
+        sunDir: new THREE.Vector3(-0.25, 0.90, -0.35).normalize(),
+        horizon: new THREE.Color('#bfe4fa'),
+        mid: new THREE.Color('#5da6e8'),
+        zenith: new THREE.Color('#196cd0'),
+        sunColor: new THREE.Color('#fffef2'),
+        sunGlow: new THREE.Color('#fff2cc'),
+        fogColor: new THREE.Color('#bce0f5'),
+        fogDensity: 0.00038,
+        dirColor: new THREE.Color('#fffaf0'),
+        dirIntensity: 3.25,
+        hemiSky: new THREE.Color('#a6d8ff'),
+        hemiGround: new THREE.Color('#8c9c78'),
+        hemiIntensity: 1.25,
+        exposure: 1.02,
+        emissiveIntensity: 0.05,
+        nightFactor: 0.0,
+        sunsetFactor: 0.0,
+        neonIntensity: 0.0,
+        waterDeep: new THREE.Color('#116b7e'),
+        waterShallow: new THREE.Color('#2fb0b8'),
+        cloudTint: new THREE.Color('#ffffff'),
+        cloudShadow: new THREE.Color('#a6bfd4'),
+        lampGlow: 0.08,
+      },
+      {
+        name: 'Twilight',
+        sunDir: new THREE.Vector3(-0.78, 0.06, -0.62).normalize(),
+        horizon: new THREE.Color('#a8425e'),
+        mid: new THREE.Color('#2b214d'),
+        zenith: new THREE.Color('#0b122b'),
+        sunColor: new THREE.Color('#ff9d70'),
+        sunGlow: new THREE.Color('#e04b69'),
+        fogColor: new THREE.Color('#291e3f'),
+        fogDensity: 0.00054,
+        dirColor: new THREE.Color('#84a6e6'),
+        dirIntensity: 1.25,
+        hemiSky: new THREE.Color('#4d5f9e'),
+        hemiGround: new THREE.Color('#301e3b'),
+        hemiIntensity: 0.85,
+        exposure: 1.15,
+        emissiveIntensity: 1.55,
+        nightFactor: 0.65,
+        sunsetFactor: 0.55,
+        neonIntensity: 0.68,
+        waterDeep: new THREE.Color('#0d1b38'),
+        waterShallow: new THREE.Color('#214066'),
+        cloudTint: new THREE.Color('#9e5272'),
+        cloudShadow: new THREE.Color('#241a38'),
+        lampGlow: 1.85,
+      },
+      {
+        name: 'Night Neon',
+        sunDir: new THREE.Vector3(0.45, 0.58, -0.68).normalize(),
+        horizon: new THREE.Color('#162447'),
+        mid: new THREE.Color('#091128'),
+        zenith: new THREE.Color('#040714'),
+        sunColor: new THREE.Color('#dce8ff'),
+        sunGlow: new THREE.Color('#5a86cc'),
+        fogColor: new THREE.Color('#0d152b'),
+        fogDensity: 0.00054,
+        dirColor: new THREE.Color('#8eb4f0'),
+        dirIntensity: 0.95,
+        hemiSky: new THREE.Color('#2b3f73'),
+        hemiGround: new THREE.Color('#1b172c'),
+        hemiIntensity: 0.65,
+        exposure: 1.18,
+        emissiveIntensity: 2.2,
+        nightFactor: 1.0,
+        sunsetFactor: 0.0,
+        neonIntensity: 1.0,
+        waterDeep: new THREE.Color('#071024'),
+        waterShallow: new THREE.Color('#142b4d'),
+        cloudTint: new THREE.Color('#2a3454'),
+        cloudShadow: new THREE.Color('#0f162b'),
+        lampGlow: 2.6,
+      },
+    ];
+
+    let moodIndex = 0;
+
+    // Sky Dome GLSL Shader
+    const skyVertexShader = `
+      varying vec3 vWorldDir;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldDir = normalize(position);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `;
+
+    const skyFragmentShader = `
+      uniform vec3 uHorizonColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uZenithColor;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uSunGlowColor;
+      uniform float uNightFactor;
+      uniform float uSunsetFactor;
+      uniform float uTime;
+      varying vec3 vWorldDir;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(234.34, 435.345));
+        p += dot(p, p + 34.23);
+        return fract(p.x * p.y);
+      }
+
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      void main() {
+        vec3 d = normalize(vWorldDir);
+        vec3 sDir = normalize(uSunDir);
+        float h = clamp(d.y, 0.0, 1.0);
+
+        // Smooth 3-stop atmospheric gradient
+        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+        col = mix(col, uZenithColor, smoothstep(0.22, 0.86, h));
+
+        // Warm horizon haze band
+        float horizonBand = exp(-abs(d.y) * 8.2);
+        col = mix(col, uHorizonColor, horizonBand * 0.50);
+
+        // Anisotropic sunset horizon scattering concentrated toward sun azimuth
+        vec2 horizDir = normalize(d.xz + vec2(1e-5));
+        vec2 sunHoriz = normalize(sDir.xz + vec2(1e-5));
+        float azim = pow(max(dot(horizDir, sunHoriz), 0.0), 2.4);
+        float horizBloom = exp(-abs(d.y) * 7.5) * azim * uSunsetFactor;
+        col += mix(uSunGlowColor, vec3(1.0, 0.72, 0.38), 0.45) * horizBloom * 0.95;
+
+        // Sunlit high-altitude cirrus cloud streaks during sunset/twilight
+        if (d.y > 0.04) {
+          vec2 cUV = d.xz / (d.y + 0.22);
+          float wisp = noise2(cUV * 1.6 + vec2(uTime * 0.008, -uTime * 0.004)) * 0.65
+                     + noise2(cUV * 3.8 + vec2(-uTime * 0.006, uTime * 0.005)) * 0.35;
+          float streakMask = smoothstep(0.54, 0.86, wisp) * smoothstep(0.04, 0.22, d.y) * (1.0 - smoothstep(0.52, 0.88, d.y));
+          float sunLit = 0.28 + 0.72 * pow(max(dot(d, sDir), 0.0), 2.2);
+          vec3 wispCol = mix(uSunGlowColor, uSunColor, 0.48) * (0.65 + uSunsetFactor * 0.85);
+          col = mix(col, wispCol, streakMask * (uSunsetFactor * 0.42 + (1.0 - uNightFactor) * 0.14) * sunLit);
+        }
+
+        // Multi-tier volumetric Mie solar halo & crisp disc (or glowing moon at night)
+        float sunAmt = max(dot(d, sDir), 0.0);
+        if (uNightFactor > 0.78) {
+          float moonGlow = pow(sunAmt, 14.0) * 0.22 + pow(sunAmt, 120.0) * 0.48;
+          float moonDisc = smoothstep(0.9972, 0.9988, sunAmt);
+          col += uSunGlowColor * moonGlow;
+          col += uSunColor * moonDisc * 1.65;
+        } else {
+          float wideGlow = pow(sunAmt, 4.0) * (0.42 + uSunsetFactor * 0.34);
+          float midGlow = pow(sunAmt, 24.0) * (0.72 + uSunsetFactor * 0.45);
+          float coreGlow = pow(sunAmt, 180.0) * 1.45;
+          float sunDisc = smoothstep(0.9970, 0.9989, sunAmt);
+          col += uSunGlowColor * wideGlow;
+          col += mix(uSunGlowColor, uSunColor, 0.55) * midGlow;
+          col += uSunColor * (coreGlow + sunDisc * 2.2);
+        }
+
+        // Twinkling starfield in twilight & night neon modes
+        if (uNightFactor > 0.18 && d.y > 0.06) {
+          vec2 starUV = floor(d.xz / (d.y + 0.14) * 210.0);
+          float st = hash21(starUV);
+          float twinkle = 0.72 + 0.28 * sin(uTime * 2.4 + st * 90.0);
+          float sparkle = smoothstep(0.9935, 0.9996, st) * smoothstep(0.06, 0.42, d.y);
+          col += vec3(0.92, 0.95, 1.0) * sparkle * twinkle * uNightFactor * 1.55;
+        }
+
+        // Below horizon match fog smoothly
+        if (d.y < 0.0) {
+          col = mix(uHorizonColor, uZenithColor * 0.28, clamp(-d.y * 2.5, 0.0, 1.0));
+        }
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `;
+
+    const skyUniforms = {
+      uHorizonColor: { value: MOODS[0].horizon.clone() },
+      uMidColor: { value: MOODS[0].mid.clone() },
+      uZenithColor: { value: MOODS[0].zenith.clone() },
+      uSunDir: { value: MOODS[0].sunDir.clone() },
+      uSunColor: { value: MOODS[0].sunColor.clone() },
+      uSunGlowColor: { value: MOODS[0].sunGlow.clone() },
+      uNightFactor: { value: MOODS[0].nightFactor },
+      uSunsetFactor: { value: MOODS[0].sunsetFactor },
+      uTime: { value: 0 },
+    };
+
+    const skyMat = new THREE.ShaderMaterial({
+      vertexShader: skyVertexShader,
+      fragmentShader: skyFragmentShader,
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2900, 32, 24), skyMat);
+    scene.add(skyDome);
+
+    // PMREM environment map generator for glass reflections
+    const pmremGen = new THREE.PMREMGenerator(renderer);
+    pmremGen.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    const envSkyMat = skyMat.clone();
+    envSkyMat.uniforms = skyUniforms; // share live uniforms!
+    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(80, 16, 12), envSkyMat));
+    let envRT = null;
+    function rebuildEnvMap() {
+      if (envRT) envRT.dispose();
+      envRT = pmremGen.fromScene(envScene, 0.04);
+      scene.environment = envRT.texture;
+    }
+
+    // Directional Sun Light + Hemisphere Light
+    const dirLight = new THREE.DirectionalLight(MOODS[0].dirColor, MOODS[0].dirIntensity);
+    dirLight.position.copy(MOODS[0].sunDir).multiplyScalar(550);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 60;
+    dirLight.shadow.camera.far = 1400;
+    dirLight.shadow.camera.left = -280;
+    dirLight.shadow.camera.right = 280;
+    dirLight.shadow.camera.top = 280;
+    dirLight.shadow.camera.bottom = -280;
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.normalBias = 0.06;
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    const hemiLight = new THREE.HemisphereLight(MOODS[0].hemiSky, MOODS[0].hemiGround, MOODS[0].hemiIntensity);
+    scene.add(hemiLight);
+
+    // Materials whose emissive intensity tracks time-of-day mood
+    const emissiveCityMats = [];
+    const lampGlowMats = [];
+    const neonMaterials = [];
+    const ledSpireRings = [];
+    const ledAccentMats = [];
+
+    // =========================================================================
+    // 4. PROCEDURAL CANVAS TEXTURES (ZERO EXTERNAL ASSETS)
+    // =========================================================================
+    function makeWindowTextures(opts) {
+      const { w = 256, h = 256, cols, rows, bg, frame, glass, litColors, litChance, balcony = false, shopGround = false } = opts;
+      const cDiff = document.createElement('canvas');
+      cDiff.width = w; cDiff.height = h;
+      const dctx = cDiff.getContext('2d');
+
+      const cEm = document.createElement('canvas');
+      cEm.width = w; cEm.height = h;
+      const ectx = cEm.getContext('2d');
+
+      dctx.fillStyle = bg;
+      dctx.fillRect(0, 0, w, h);
+      ectx.fillStyle = '#000000';
+      ectx.fillRect(0, 0, w, h);
+
+      const cw = w / cols;
+      const rh = h / rows;
+
+      for (let r = 0; r < rows; r++) {
+        const y = r * rh;
+        const isGround = shopGround && r === rows - 1;
+        if (balcony) {
+          dctx.fillStyle = 'rgba(0,0,0,0.16)';
+          dctx.fillRect(0, y + rh * 0.72, w, rh * 0.14);
+        }
+        for (let c = 0; c < cols; c++) {
+          const x = c * cw;
+          const padX = isGround ? cw * 0.08 : cw * 0.14;
+          const padY = isGround ? rh * 0.10 : rh * 0.16;
+          const ww = cw - padX * 2;
+          const wh = rh - padY * 2;
+
+          // Window frame
+          dctx.fillStyle = frame;
+          dctx.fillRect(x + padX - 1, y + padY - 1, ww + 2, wh + 2);
+
+          // Window glass variation
+          const shade = 0.85 + rand() * 0.3;
+          dctx.fillStyle = glass;
+          dctx.globalAlpha = clamp(shade, 0.75, 1.0);
+          dctx.fillRect(x + padX, y + padY, ww, wh);
+          dctx.globalAlpha = 1;
+
+          // Subtle diagonal sky reflection highlight
+          dctx.fillStyle = 'rgba(255,255,255,0.10)';
+          dctx.fillRect(x + padX, y + padY, ww, wh * 0.34);
+
+          if (rand() < (isGround ? 0.65 : litChance)) {
+            const lc = litColors[Math.floor(rand() * litColors.length)];
+            ectx.fillStyle = lc;
+            ectx.fillRect(x + padX, y + padY, ww, wh);
+          }
+        }
+      }
+
+      const diffTex = new THREE.CanvasTexture(cDiff);
+      diffTex.wrapS = diffTex.wrapT = THREE.RepeatWrapping;
+      diffTex.colorSpace = THREE.SRGBColorSpace;
+      diffTex.anisotropy = 4;
+
+      const emTex = new THREE.CanvasTexture(cEm);
+      emTex.wrapS = emTex.wrapT = THREE.RepeatWrapping;
+      emTex.colorSpace = THREE.SRGBColorSpace;
+
+      return { map: diffTex, emissiveMap: emTex };
+    }
+
+    const skyTex = makeWindowTextures({
+      cols: 12, rows: 20, bg: '#5a7387', frame: '#3d5163', glass: '#89b0c9',
+      litColors: ['#ffdca2', '#ffe9c2', '#ffc685', '#b5ecff'], litChance: 0.36,
+    });
+    const aptTex = makeWindowTextures({
+      cols: 8, rows: 14, bg: '#ede4d8', frame: '#91877d', glass: '#506478',
+      litColors: ['#ffd38f', '#ffe3b3', '#fff2d6'], litChance: 0.30, balcony: true,
+    });
+    const shopTex = makeWindowTextures({
+      cols: 4, rows: 6, bg: '#f2e8da', frame: '#6e5c4d', glass: '#42525c',
+      litColors: ['#ffc975', '#ffe299', '#ffad66', '#9ff0de'], litChance: 0.34, shopGround: true,
+    });
+
+    // Helipad texture for Bitexco
+    function makeHelipadTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#2d3138';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#f2be42';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(128, 128, 96, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.arc(128, 128, 114, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#f7f8fa';
+      ctx.fillRect(88, 72, 18, 112);
+      ctx.fillRect(150, 72, 18, 112);
+      ctx.fillRect(88, 119, 80, 18);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Clock face for Ben Thanh Market & City Hall
+    function makeClockTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff9ec';
+      ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3b2c1f'; ctx.lineWidth = 6; ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44);
+        ctx.lineTo(64 + Math.cos(a) * 53, 64 + Math.sin(a) * 53);
+        ctx.lineWidth = i % 3 === 0 ? 4 : 2;
+        ctx.stroke();
+      }
+      // Clock hands
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64, 30); ctx.stroke();
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(92, 74); ctx.stroke();
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Urban ground texture
+    function makeGroundTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#6d6b66';
+      ctx.fillRect(0, 0, 512, 512);
+      // City block grid pattern
+      const blocks = 4;
+      const step = 512 / blocks;
+      for (let gx = 0; gx < blocks; gx++) {
+        for (let gy = 0; gy < blocks; gy++) {
+          ctx.fillStyle = (gx + gy) % 2 === 0 ? '#7d7870' : '#74706a';
+          ctx.fillRect(gx * step + 10, gy * step + 10, step - 20, step - 20);
+          // Sidewalk trim
+          ctx.strokeStyle = '#9b9589';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(gx * step + 10, gy * step + 10, step - 20, step - 20);
+          // Subtle warm courtyard patch
+          if ((gx * 3 + gy) % 3 === 0) {
+            ctx.fillStyle = 'rgba(84, 128, 72, 0.36)';
+            ctx.fillRect(gx * step + 28, gy * step + 28, step - 56, step - 56);
+          }
+        }
+      }
+      // Subtle road lane dashes
+      ctx.strokeStyle = 'rgba(235, 224, 198, 0.25)';
+      ctx.setLineDash([8, 10]);
+      ctx.lineWidth = 2;
+      for (let i = 0; i < blocks; i++) {
+        ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(512, i * step); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(28, 28);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const helipadTex = makeHelipadTexture();
+    const clockTex = makeClockTexture();
+    const groundTex = makeGroundTexture();
+
+    // =========================================================================
+    // 5. SCULPTED TERRAIN, ANIMATED SAIGON RIVER & PARKS
+    // =========================================================================
+    // Terrain mesh with river and canal beds carved cleanly below y = 0 (zero z-fighting)
+    const terrainGeo = new THREE.PlaneGeometry(4200, 4200, 160, 160);
+    terrainGeo.rotateX(-Math.PI / 2);
+    const tPos = terrainGeo.attributes.position;
+    for (let i = 0; i < tPos.count; i++) {
+      const x = tPos.getX(i);
+      const z = tPos.getZ(i);
+      const sd = waterSignedDist(x, z);
+      let y = 0;
+      if (sd < -6) {
+        y = -5.5;
+      } else if (sd < 6) {
+        y = lerp(-5.5, 0.6, smoothstep(-6, 6, sd));
+      } else {
+        y = 0.6;
+      }
+      tPos.setY(i, y);
+    }
+    terrainGeo.computeVertexNormals();
+
+    const terrainMat = new THREE.MeshStandardMaterial({
+      map: groundTex,
+      roughness: 0.92,
+      metalness: 0.04,
+      color: 0xd8cfc4,
+    });
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    // Park lawns & lush riverside islands (slightly raised above 0.6m ground)
+    const grassMat = new THREE.MeshStandardMaterial({
+      color: 0x4b8744,
+      roughness: 0.92,
+      metalness: 0.02,
+    });
+    const pathMat = new THREE.MeshStandardMaterial({
+      color: 0xdccbb2,
+      roughness: 0.82,
+      metalness: 0.04,
+    });
+
+    for (const p of PARKS) {
+      const g = new THREE.Mesh(new THREE.BoxGeometry(p.rx * 2, 0.35, p.rz * 2), grassMat);
+      g.position.set(p.x, 0.72, p.z);
+      g.receiveShadow = true;
+      scene.add(g);
+    }
+
+    // Lush riverside islands
+    for (const isl of ISLANDS) {
+      const ig = new THREE.Mesh(new THREE.CylinderGeometry(isl.rx, isl.rx + 12, 2.6, 20), grassMat);
+      ig.scale.set(1, 1, isl.rz / isl.rx);
+      ig.rotation.y = -isl.rot;
+      ig.position.set(isl.x, 0.3, isl.z);
+      ig.receiveShadow = true;
+      scene.add(ig);
+    }
+
+    // Animated Saigon River + Ben Nghe Canal GLSL water sheet at y = 0.0
+    const waterUniforms = {
+      uTime: { value: 0 },
+      uSunDir: { value: MOODS[0].sunDir.clone() },
+      uSunColor: { value: MOODS[0].sunColor.clone() },
+      uSunGlow: { value: MOODS[0].sunGlow.clone() },
+      uSkyHorizon: { value: MOODS[0].horizon.clone() },
+      uSkyMid: { value: MOODS[0].mid.clone() },
+      uSkyZenith: { value: MOODS[0].zenith.clone() },
+      uNightFactor: { value: MOODS[0].nightFactor },
+      uSunsetFactor: { value: MOODS[0].sunsetFactor },
+      uWaterDeep: { value: MOODS[0].waterDeep.clone() },
+      uWaterShallow: { value: MOODS[0].waterShallow.clone() },
+      uFogColor: { value: MOODS[0].fogColor.clone() },
+      uFogDensity: { value: MOODS[0].fogDensity },
+    };
+
+    const waterMat = new THREE.ShaderMaterial({
+      uniforms: waterUniforms,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        uniform float uTime;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          wp.y += sin(wp.x * 0.05 + uTime * 1.4) * 0.16 + cos(wp.z * 0.045 - uTime * 1.1) * 0.13;
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform vec3 uSunGlow;
+        uniform vec3 uSkyHorizon;
+        uniform vec3 uSkyMid;
+        uniform vec3 uSkyZenith;
+        uniform float uNightFactor;
+        uniform float uSunsetFactor;
+        uniform vec3 uWaterDeep;
+        uniform vec3 uWaterShallow;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying vec3 vWorldPos;
+
+        float wave(vec2 p, float t) {
+          return sin(p.x * 0.11 + t * 1.5) * cos(p.y * 0.09 - t * 1.2)
+               + 0.52 * sin(p.x * 0.27 - p.y * 0.19 + t * 2.1)
+               + 0.28 * cos(p.x * 0.53 + p.y * 0.41 - t * 2.8)
+               + 0.14 * sin(p.x * 0.95 - p.y * 0.82 + t * 3.5);
+        }
+
+        float hash1(float n) {
+          return fract(sin(n) * 43758.5453123);
+        }
+
+        void main() {
+          vec2 p = vWorldPos.xz;
+          float e = 0.55;
+          float h0 = wave(p, uTime);
+          float hx = wave(p + vec2(e, 0.0), uTime);
+          float hz = wave(p + vec2(0.0, e), uTime);
+          vec3 N = normalize(vec3((h0 - hx) * 0.32, 1.0, (h0 - hz) * 0.32));
+
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 L = normalize(uSunDir);
+          vec3 R = reflect(-V, N);
+
+          // Sample full 3-stop reflected sky gradient + sunset bloom
+          float rh = clamp(R.y, 0.0, 1.0);
+          vec3 reflSky = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.26, rh));
+          reflSky = mix(reflSky, uSkyZenith, smoothstep(0.20, 0.82, rh));
+          float rSunAmt = max(dot(R, L), 0.0);
+          reflSky += uSunGlow * pow(rSunAmt, 4.5) * (0.48 + uSunsetFactor * 0.58);
+          reflSky += uSunColor * pow(rSunAmt, 24.0) * (0.55 + uSunsetFactor * 0.5);
+
+          float fresnel = mix(0.20, 0.92, pow(1.0 - max(dot(N, V), 0.0), 3.0));
+          vec3 baseCol = mix(uWaterDeep, uWaterShallow, clamp(0.45 + h0 * 0.24, 0.0, 1.0));
+          vec3 col = mix(baseCol, reflSky * (1.05 + uSunsetFactor * 0.16), fresnel);
+
+          // Glittering sunset/sun reflection path across ripples
+          float specSharp = pow(rSunAmt, 160.0) * (2.6 + uSunsetFactor * 0.9);
+          float specBroad = pow(rSunAmt, 22.0) * (0.42 + uSunsetFactor * 0.45);
+          col += mix(uSunColor, uSunGlow, uSunsetFactor * 0.35) * (specSharp + specBroad);
+
+          // Shimmering neon & city light reflections at Twilight / Night Neon
+          if (uNightFactor > 0.15) {
+            float d1Glow = exp(-pow((p.y - 120.0) / 420.0, 2.0));
+            float lmGlow = exp(-pow((p.y + 900.0) / 260.0, 2.0));
+            float bankMask = clamp(d1Glow + lmGlow * 0.95, 0.0, 1.0);
+
+            float bandID = floor((p.y + N.x * 26.0) / 24.0);
+            float rnd = hash1(bandID * 12.73);
+            float rippleStreak = pow(max(0.0, sin((p.x + N.x * 32.0) * 0.09 + uTime * 1.9 + rnd * 6.28)), 4.0);
+            float pulse = 0.65 + 0.35 * sin(uTime * 2.1 + bandID * 1.7);
+
+            vec3 neonCol = vec3(1.0, 0.78, 0.35); // warm gold
+            if (rnd > 0.72) neonCol = vec3(0.20, 0.92, 1.0);       // electric cyan
+            else if (rnd > 0.48) neonCol = vec3(1.0, 0.30, 0.56);  // coral-magenta
+            else if (rnd > 0.28) neonCol = vec3(0.26, 0.95, 0.66); // emerald
+
+            col += neonCol * rippleStreak * bankMask * pulse * uNightFactor * 0.52;
+          }
+
+          // Exponential squared fog matching scene.fog
+          float dist = length(cameraPosition - vWorldPos);
+          float fogFactor = 1.0 - exp(-pow(uFogDensity * dist, 2.0));
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+
+    const waterPlane = new THREE.Mesh(new THREE.PlaneGeometry(4200, 4200, 1, 1), waterMat);
+    waterPlane.rotation.x = -Math.PI / 2;
+    waterPlane.position.y = -0.05;
+    scene.add(waterPlane);
+
+    // Boulevard asphalt strips (major axes + Nguyen Hue promenade)
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.9 });
+    const addRoad = (x, z, w, d, rot = 0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), roadMat);
+      m.position.set(x, 0.66, z);
+      m.rotation.y = rot;
+      m.receiveShadow = true;
+      scene.add(m);
+    };
+    addRoad(-260, 285, 760, 26); // Ben Thanh - Bitexco axis
+    addRoad(-280, 40, 780, 20);  // Le Thanh Ton
+    addRoad(-150, -140, 22, 1120); // Pasteur N-S
+    addRoad(-340, -140, 22, 1020); // Nam Ky Khoi Nghia
+    addRoad(-540, -120, 20, 1080); // CMT8
+    addRoad(105, -330, 22, 1440);  // Ton Duc Thang riverside
+    addRoad(52, -160, 320, 24);    // Ba Son approach west
+    addRoad(20, -520, 340, 24);    // Thu Thiem approach west
+    addRoad(420, 390, 560, 18);    // Thu Thiem cross road
+
+    // =========================================================================
+    // 6. ICONIC HO CHI MINH CITY LANDMARKS
+    // =========================================================================
+    const glassLandmarkMat = new THREE.MeshStandardMaterial({
+      color: 0xbde0f2,
+      map: skyTex.map,
+      emissiveMap: skyTex.emissiveMap,
+      emissive: new THREE.Color(0xffdfa3),
+      emissiveIntensity: MOODS[0].emissiveIntensity,
+      metalness: 0.68,
+      roughness: 0.18,
+    });
+    emissiveCityMats.push(glassLandmarkMat);
+
+    const concreteLightMat = new THREE.MeshStandardMaterial({ color: 0xf0e8da, roughness: 0.72, metalness: 0.05 });
+    const yellowColonialMat = new THREE.MeshStandardMaterial({ color: 0xf2c96b, roughness: 0.66, metalness: 0.05 });
+    const brickRedMat = new THREE.MeshStandardMaterial({ color: 0xb84c35, roughness: 0.82, metalness: 0.04 });
+    const terracottaMat = new THREE.MeshStandardMaterial({ color: 0xc25b38, roughness: 0.80, metalness: 0.04 });
+    const slateRoofMat = new THREE.MeshStandardMaterial({ color: 0x3f5e56, roughness: 0.58, metalness: 0.18 });
+    const whiteSteelMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.35, metalness: 0.38 });
+
+    const beaconGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe4a0 });
+    lampGlowMats.push(beaconGlowMat);
+
+    // --- 6.1 LANDMARK 81 (Binh Thanh) at (90, -920) ---
+    {
+      const g = new THREE.Group();
+      g.position.set(90, 0.6, -920);
+      // Authentic 5x5 bundled bamboo-tube matrix heights (in meters, max 340m + spire to 378m)
+      const heights = [
+        [ 96, 148, 178, 140,  90],
+        [156, 224, 272, 212, 134],
+        [192, 286, 340, 260, 172],
+        [142, 232, 276, 198, 126],
+        [ 84, 132, 168, 122,  76],
+      ];
+      const tubeW = 10.2;
+      const gap = 10.4;
+      const tubeGeo = new THREE.BoxGeometry(tubeW, 1, tubeW);
+      const bandMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: new THREE.Color(0x9be8ff),
+        emissiveIntensity: 0.9,
+        roughness: 0.25,
+        metalness: 0.5,
+      });
+      lampGlowMats.push(bandMat);
+      ledAccentMats.push(bandMat);
+
+      for (let ix = 0; ix < 5; ix++) {
+        for (let iz = 0; iz < 5; iz++) {
+          const h = heights[ix][iz];
+          const tube = new THREE.Mesh(tubeGeo, glassLandmarkMat);
+          tube.scale.set(1, h, 1);
+          tube.position.set((ix - 2) * gap, h * 0.5, (iz - 2) * gap);
+          tube.castShadow = true;
+          tube.receiveShadow = true;
+          g.add(tube);
+
+          // Glowing crown cap on each bundled tube
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(tubeW + 0.5, 2.4, tubeW + 0.5), bandMat);
+          cap.position.set((ix - 2) * gap, h + 0.6, (iz - 2) * gap);
+          g.add(cap);
+        }
+      }
+
+      // 4 Vertical illuminated corner LED edge strips on tallest central tube
+      const l81StripMat = new THREE.MeshBasicMaterial({ color: 0x62f2ff, transparent: true, opacity: 0.85 });
+      ledAccentMats.push(l81StripMat);
+      for (const sx of [-5.25, 5.25]) {
+        for (const sz of [-5.25, 5.25]) {
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.62, 280, 0.62), l81StripMat);
+          strip.position.set(sx, 200, sz);
+          g.add(strip);
+        }
+      }
+
+      // Podium base
+      const podium = new THREE.Mesh(new THREE.BoxGeometry(78, 22, 74), concreteLightMat);
+      podium.position.y = 11;
+      podium.castShadow = true; podium.receiveShadow = true;
+      g.add(podium);
+
+      // Spire reaching 378m with 7 animated LED spire rings & radial halo
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 2.4, 38, 12), whiteSteelMat);
+      spire.position.y = 340 + 19;
+      g.add(spire);
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6;
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.92 });
+        const ringR = lerp(3.4, 1.0, t);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, 0.42, 8, 24), ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 343 + t * 33;
+        g.add(ring);
+        ledSpireRings.push({ mat: ringMat, phase: i * 0.65, group: 'l81' });
+      }
+      const tipLight = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff4d5a }));
+      tipLight.position.y = 379;
+      g.add(tipLight);
+      const tipHaloMat = new THREE.MeshBasicMaterial({ color: 0xff5a6e, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+      const tipHalo = new THREE.Mesh(new THREE.SphereGeometry(6.5, 12, 10), tipHaloMat);
+      tipHalo.position.y = 379;
+      g.add(tipHalo);
+      ledAccentMats.push(tipHaloMat);
+
+      scene.add(g);
+      registerCollider(90, -920, 32, 32, 345);
+    }
+
+    // --- 6.2 BITEXCO FINANCIAL TOWER at (-15, 230) ---
+    {
+      const g = new THREE.Group();
+      g.position.set(-15, 0.6, 230);
+
+      // Sculpted lotus-bud tapered stacked beveled elliptical tiers (220m tall)
+      const bitexcoGlass = new THREE.MeshStandardMaterial({
+        color: 0x62a8be,
+        map: skyTex.map,
+        emissiveMap: skyTex.emissiveMap,
+        emissive: new THREE.Color(0xffe1a8),
+        emissiveIntensity: MOODS[0].emissiveIntensity,
+        metalness: 0.72,
+        roughness: 0.16,
+      });
+      emissiveCityMats.push(bitexcoGlass);
+
+      const bitRibMat = new THREE.MeshBasicMaterial({ color: 0x45e8ff, transparent: true, opacity: 0.85 });
+      ledAccentMats.push(bitRibMat);
+      const ribCurves = [[], [], [], []];
+
+      const tiers = 22;
+      const maxH = 220;
+      const tierH = maxH / tiers;
+      for (let i = 0; i < tiers; i++) {
+        const t = i / (tiers - 1);
+        const swell = Math.sin(t * Math.PI * 0.88 + 0.18);
+        const taper = 1 - Math.pow(t, 1.55) * 0.56;
+        const rx = 20 * taper * (0.94 + swell * 0.16);
+        const rz = 13.5 * taper * (0.95 + swell * 0.18);
+        const py = i * tierH + tierH * 0.5;
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(rx * 0.96, rx, tierH + 0.35, 20), bitexcoGlass);
+        seg.scale.set(1, 1, rz / rx);
+        seg.position.y = py;
+        seg.castShadow = true;
+        seg.receiveShadow = true;
+        g.add(seg);
+
+        // Subtle metallic horizontal ring accent
+        if (i % 2 === 0 || i === tiers - 1) {
+          const rib = new THREE.Mesh(new THREE.CylinderGeometry(rx + 0.35, rx + 0.35, 0.7, 20), whiteSteelMat);
+          rib.scale.set(1, 1, (rz + 0.3) / (rx + 0.35));
+          rib.position.y = i * tierH + tierH;
+          g.add(rib);
+        }
+
+        if (i >= 1) {
+          ribCurves[0].push(new THREE.Vector3(rx + 0.55, py, 0));
+          ribCurves[1].push(new THREE.Vector3(-(rx + 0.55), py, 0));
+          ribCurves[2].push(new THREE.Vector3(0, py, rz + 0.55));
+          ribCurves[3].push(new THREE.Vector3(0, py, -(rz + 0.55)));
+        }
+      }
+
+      // 4 Curved vertical LED ribs tracing the lotus-bud silhouette
+      for (const pts of ribCurves) {
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const ribTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.38, 6, false), bitRibMat);
+        g.add(ribTube);
+      }
+
+      // Slanted lotus-petal crown + luminous crown LED ring
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(6, 10, 14, 16), bitexcoGlass);
+      crown.position.set(0, maxH + 5, -1);
+      crown.rotation.x = 0.28;
+      g.add(crown);
+
+      const crownLedMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.92 });
+      const crownRing = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.55, 8, 28), crownLedMat);
+      crownRing.rotation.x = Math.PI / 2 + 0.22;
+      crownRing.position.set(0, maxH + 8.5, -0.5);
+      g.add(crownRing);
+      ledSpireRings.push({ mat: crownLedMat, phase: 0.2, group: 'bitexco' });
+
+      // Slender 26m illuminated LED spire rising from Bitexco crown (y = 228..254m)
+      const bitSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.35, 26, 10), whiteSteelMat);
+      bitSpire.position.set(0, maxH + 21, -1);
+      g.add(bitSpire);
+      for (let i = 0; i < 4; i++) {
+        const t = i / 3;
+        const rMat = new THREE.MeshBasicMaterial({ color: 0x45e8ff, transparent: true, opacity: 0.95 });
+        const sRing = new THREE.Mesh(new THREE.TorusGeometry(lerp(2.6, 0.85, t), 0.32, 8, 20), rMat);
+        sRing.rotation.x = Math.PI / 2;
+        sRing.position.set(0, maxH + 14 + t * 18, -1);
+        g.add(sRing);
+        ledSpireRings.push({ mat: rMat, phase: i * 0.85 + 1.2, group: 'bitexco' });
+      }
+      const bitTipMat = new THREE.MeshBasicMaterial({ color: 0xff62b0, transparent: true, opacity: 0.95 });
+      const bitTip = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), bitTipMat);
+      bitTip.position.set(0, maxH + 34.5, -1);
+      g.add(bitTip);
+      const bitHaloMat = new THREE.MeshBasicMaterial({ color: 0x62f2ff, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false });
+      const bitHalo = new THREE.Mesh(new THREE.SphereGeometry(4.8, 12, 10), bitHaloMat);
+      bitHalo.position.set(0, maxH + 34.5, -1);
+      g.add(bitHalo);
+      ledAccentMats.push(bitHaloMat);
+
+      // Iconic cantilevered circular helipad at y = 148m jutting toward +Z/+X
+      const heliGroup = new THREE.Group();
+      heliGroup.position.set(0, 148, 0);
+      heliGroup.rotation.y = 0.45;
+      const padDist = 26;
+      const deckMat = new THREE.MeshStandardMaterial({ map: helipadTex, roughness: 0.75, metalness: 0.15 });
+      const padDisc = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 10.5, 2.2, 24), [whiteSteelMat, deckMat, whiteSteelMat]);
+      padDisc.position.set(0, 0, padDist);
+      padDisc.castShadow = true; padDisc.receiveShadow = true;
+      heliGroup.add(padDisc);
+
+      // Perimeter glowing yellow helipad markers + cyan-gold LED halo
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(11.5, 0.42, 8, 28), beaconGlowMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(0, 1.15, padDist);
+      heliGroup.add(rim);
+
+      const heliHaloMat = new THREE.MeshBasicMaterial({ color: 0x45f0ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const heliHalo = new THREE.Mesh(new THREE.RingGeometry(11.2, 14.5, 28), heliHaloMat);
+      heliHalo.rotation.x = -Math.PI / 2;
+      heliHalo.position.set(0, -1.25, padDist);
+      heliGroup.add(heliHalo);
+      ledAccentMats.push(heliHaloMat);
+
+      // Diagonal steel cantilever support beam & struts
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.6, 22), whiteSteelMat);
+      beam.position.set(0, -1.6, padDist * 0.55);
+      heliGroup.add(beam);
+      for (const sx of [-3.4, 3.4]) {
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 22, 8), whiteSteelMat);
+        strut.position.set(sx, -8.5, padDist * 0.62);
+        strut.rotation.x = -0.82;
+        heliGroup.add(strut);
+      }
+      g.add(heliGroup);
+
+      scene.add(g);
+      registerCollider(-15, 230, 22, 22, 224);
+    }
+
+    // --- 6.3 SAIGON NOTRE-DAME CATHEDRAL at (-230, -120) ---
+    {
+      const g = new THREE.Group();
+      g.position.set(-230, 0.6, -120);
+      g.rotation.y = 0.25;
+
+      // Nave & transept
+      const nave = new THREE.Mesh(new THREE.BoxGeometry(22, 22, 62), brickRedMat);
+      nave.position.set(0, 11, -2);
+      nave.castShadow = true; nave.receiveShadow = true;
+      g.add(nave);
+
+      const naveRoof = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 62, 3), terracottaMat);
+      naveRoof.rotation.set(Math.PI / 2, Math.PI / 6, 0);
+      naveRoof.scale.set(1.32, 1, 0.72);
+      naveRoof.position.set(0, 25.5, -2);
+      g.add(naveRoof);
+
+      const transept = new THREE.Mesh(new THREE.BoxGeometry(38, 20, 16), brickRedMat);
+      transept.position.set(0, 10, -12);
+      transept.castShadow = true;
+      g.add(transept);
+
+      // Twin symmetrical red-brick bell towers with green/slate spires
+      for (const sx of [-9.2, 9.2]) {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(9.2, 46, 9.2), brickRedMat);
+        tower.position.set(sx, 23, 27);
+        tower.castShadow = true; tower.receiveShadow = true;
+        g.add(tower);
+
+        // Cream stone louver bands
+        const trim1 = new THREE.Mesh(new THREE.BoxGeometry(9.8, 1.4, 9.8), concreteLightMat);
+        trim1.position.set(sx, 34, 27);
+        g.add(trim1);
+        const trim2 = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.8, 10.2), concreteLightMat);
+        trim2.position.set(sx, 45.8, 27);
+        g.add(trim2);
+
+        // Slate-green pointed spire
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(5.6, 20, 4), slateRoofMat);
+        spire.position.set(sx, 56.5, 27);
+        spire.rotation.y = Math.PI / 4;
+        spire.castShadow = true;
+        g.add(spire);
+
+        // Golden cross
+        const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.8, 0.45), new THREE.MeshStandardMaterial({ color: 0xf4c452, metalness: 0.8, roughness: 0.25 }));
+        crossV.position.set(sx, 67.5, 27);
+        g.add(crossV);
+        const crossH = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.45, 0.45), crossV.material);
+        crossH.position.set(sx, 68.1, 27);
+        g.add(crossH);
+      }
+
+      // Rose window & arched front gable
+      const rose = new THREE.Mesh(new THREE.CircleGeometry(3.4, 18), new THREE.MeshStandardMaterial({ color: 0xf0a66e, emissive: 0xd97d3b, emissiveIntensity: 0.45 }));
+      rose.position.set(0, 26, 29.5);
+      g.add(rose);
+
+      scene.add(g);
+      registerCollider(-230, -120, 20, 36, 70);
+    }
+
+    // --- 6.4 SAIGON CENTRAL POST OFFICE (adjacent to Cathedral) at (-155, -125) ---
+    {
+      const g = new THREE.Group();
+      g.position.set(-155, 0.6, -125);
+      g.rotation.y = -0.25;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(46, 15, 24), yellowColonialMat);
+      body.position.y = 7.5;
+      body.castShadow = true; body.receiveShadow = true;
+      g.add(body);
+      const vault = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 46, 16, 1, false, 0, Math.PI), terracottaMat);
+      vault.rotation.z = Math.PI / 2;
+      vault.position.y = 14.5;
+      g.add(vault);
+      const facade = new THREE.Mesh(new THREE.BoxGeometry(18, 21, 5), yellowColonialMat);
+      facade.position.set(0, 10.5, 11.5);
+      g.add(facade);
+      const clock = new THREE.Mesh(new THREE.CircleGeometry(2.6, 18), new THREE.MeshBasicMaterial({ map: clockTex }));
+      clock.position.set(0, 16.5, 14.2);
+      g.add(clock);
+      scene.add(g);
+      registerCollider(-155, -125, 24, 14, 24);
+    }
+
+    // --- 6.5 BEN THANH MARKET at (-310, 285) ---
+    {
+      const g = new THREE.Group();
+      g.position.set(-310, 0.6, 285);
+      // Cream-yellow main market pavilion
+      const base = new THREE.Mesh(new THREE.BoxGeometry(72, 12, 54), new THREE.MeshStandardMaterial({ color: 0xf7e3a6, roughness: 0.72 }));
+      base.position.y = 6;
+      base.castShadow = true; base.receiveShadow = true;
+      g.add(base);
+
+      // Pitched terracotta roofs (cross gables)
+      const r1 = new THREE.Mesh(new THREE.ConeGeometry(42, 14, 4), terracottaMat);
+      r1.scale.set(1.22, 1, 0.92);
+      r1.rotation.y = Math.PI / 4;
+      r1.position.y = 18.8;
+      r1.castShadow = true;
+      g.add(r1);
+
+      // Central lantern cupola
+      const cup = new THREE.Mesh(new THREE.BoxGeometry(16, 6, 14), concreteLightMat);
+      cup.position.y = 22;
+      g.add(cup);
+      const cupRoof = new THREE.Mesh(new THREE.ConeGeometry(12, 7, 4), terracottaMat);
+      cupRoof.rotation.y = Math.PI / 4;
+      cupRoof.position.y = 28;
+      g.add(cupRoof);
+
+      // Signature South clock tower facing Bitexco/Quach Thi Trang square
+      const cTower = new THREE.Mesh(new THREE.BoxGeometry(13, 28, 13), new THREE.MeshStandardMaterial({ color: 0xf5df9a, roughness: 0.68 }));
+      cTower.position.set(36, 14, 0);
+      cTower.castShadow = true;
+      g.add(cTower);
+      const cRoof = new THREE.Mesh(new THREE.ConeGeometry(10.5, 9, 4), terracottaMat);
+      cRoof.rotation.y = Math.PI / 4;
+      cRoof.position.set(36, 32.5, 0);
+      g.add(cRoof);
+      // Clock faces on all 4 sides
+      const cFaceMat = new THREE.MeshBasicMaterial({ map: clockTex });
+      const offsets = [
+        [36 + 6.65, 22, 0, Math.PI / 2],
+        [36 - 6.65, 22, 0, -Math.PI / 2],
+        [36, 22, 6.65, 0],
+        [36, 22, -6.65, Math.PI],
+      ];
+      for (const [cx, cy, cz, ry] of offsets) {
+        const cf = new THREE.Mesh(new THREE.CircleGeometry(3.2, 20), cFaceMat);
+        cf.position.set(cx, cy, cz);
+        cf.rotation.y = ry;
+        g.add(cf);
+      }
+
+      scene.add(g);
+      registerCollider(-310, 285, 42, 28, 36);
+    }
+
+    // --- 6.6 HO CHI MINH CITY HALL & NGUYEN HUE WALKING STREET ---
+    {
+      const g = new THREE.Group();
+      g.position.set(-150, 0.6, 45);
+      g.rotation.y = -0.25;
+      // Wide French colonial cream-yellow & white facade
+      const body = new THREE.Mesh(new THREE.BoxGeometry(24, 18, 66), yellowColonialMat);
+      body.position.y = 9;
+      body.castShadow = true; body.receiveShadow = true;
+      g.add(body);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(25.2, 3, 67), concreteLightMat);
+      trim.position.y = 17.5;
+      g.add(trim);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(20, 5.5, 62), terracottaMat);
+      roof.position.y = 21;
+      g.add(roof);
+      // Central clock bell tower
+      const bTower = new THREE.Mesh(new THREE.BoxGeometry(11, 18, 12), yellowColonialMat);
+      bTower.position.y = 27;
+      bTower.castShadow = true;
+      g.add(bTower);
+      const bSpire = new THREE.Mesh(new THREE.ConeGeometry(7.2, 11, 4), terracottaMat);
+      bSpire.rotation.y = Math.PI / 4;
+      bSpire.position.y = 41.5;
+      g.add(bSpire);
+      const chFace = new THREE.Mesh(new THREE.CircleGeometry(2.4, 16), new THREE.MeshBasicMaterial({ map: clockTex }));
+      chFace.position.set(5.65, 29, 0);
+      chFace.rotation.y = Math.PI / 2;
+      g.add(chFace);
+      scene.add(g);
+      registerCollider(-150, 45, 16, 36, 45);
+
+      // Nguyen Hue Walking Street promenade (-125,60) -> (95,115)
+      const promLen = Math.hypot(95 - (-125), 115 - 60);
+      const promAngle = -Math.atan2(115 - 60, 95 - (-125));
+      const prom = new THREE.Mesh(new THREE.BoxGeometry(promLen, 0.25, 36), pathMat);
+      prom.position.set(-15, 0.72, 87.5);
+      prom.rotation.y = promAngle;
+      prom.receiveShadow = true;
+      scene.add(prom);
+
+      // Glowing fountains along promenade
+      const fountainMat = new THREE.MeshStandardMaterial({ color: 0x62d9e8, emissive: 0x3ec8de, emissiveIntensity: 0.75, roughness: 0.2 });
+      lampGlowMats.push(fountainMat);
+      for (const ft of [0.22, 0.52, 0.80]) {
+        const fx = lerp(-125, 95, ft);
+        const fz = lerp(60, 115, ft);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.2, 1.1, 20), concreteLightMat);
+        rim.position.set(fx, 1.1, fz);
+        scene.add(rim);
+        const pool = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 4.9, 1.15, 20), fountainMat);
+        pool.position.set(fx, 1.15, fz);
+        scene.add(pool);
+      }
+    }
+
+    // --- 6.7 INDEPENDENCE PALACE at (-340, -20) ---
+    {
+      const g = new THREE.Group();
+      g.position.set(-340, 0.6, -20);
+      g.rotation.y = -0.25;
+      // Wide emerald front lawn
+      const lawn = new THREE.Mesh(new THREE.BoxGeometry(88, 0.3, 96), grassMat);
+      lawn.position.set(16, 0.2, 0);
+      lawn.receiveShadow = true;
+      g.add(lawn);
+      // Iconic modernist white horizontal-louvered palace
+      const main = new THREE.Mesh(new THREE.BoxGeometry(28, 22, 62), concreteLightMat);
+      main.position.y = 11;
+      main.castShadow = true; main.receiveShadow = true;
+      g.add(main);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(22, 8, 36), concreteLightMat);
+      upper.position.set(-2, 26, 0);
+      g.add(upper);
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(1.2, 14, 58), new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.5 }));
+      screen.position.set(14.5, 13, 0);
+      g.add(screen);
+      scene.add(g);
+      registerCollider(-340, -20, 18, 34, 30);
+    }
+
+    // --- 6.8 BRIDGES: BA SON, THU THIEM & MONG ---
+    const cableMat = new THREE.LineBasicMaterial({ color: 0xf4f0e6, transparent: true, opacity: 0.85 });
+    const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0xd8d5ce, roughness: 0.72, metalness: 0.1 });
+
+    // Ba Son Bridge at z = -160 with iconic asymmetrical tilted white dragon pylon
+    {
+      const r = sampleRiver(-160);
+      const bridgeLen = r.halfWidth * 2 + 120;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(bridgeLen, 3.2, 22), bridgeDeckMat);
+      deck.position.set(r.x, 16, -160);
+      deck.castShadow = true; deck.receiveShadow = true;
+      scene.add(deck);
+
+      // Approach ramps
+      for (const side of [-1, 1]) {
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(88, 2.8, 20), bridgeDeckMat);
+        ramp.position.set(r.x + side * (bridgeLen * 0.5 + 41), 8.5, -160);
+        ramp.rotation.z = side * -0.17;
+        ramp.receiveShadow = true;
+        scene.add(ramp);
+      }
+
+      // Asymmetric leaning white pylon
+      const pylonX = r.x - 16;
+      const pylonGroup = new THREE.Group();
+      pylonGroup.position.set(pylonX, 0, -160);
+      for (const sz of [-8.5, 8.5]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(5.5, 118, 4.2), whiteSteelMat);
+        leg.position.set(16, 56, sz);
+        leg.rotation.z = -0.26; // dramatic tilt leaning over river
+        leg.castShadow = true;
+        pylonGroup.add(leg);
+      }
+      // Cross braces connecting twin inclined legs
+      for (const cy of [42, 74, 102]) {
+        const cx = 16 + (cy - 56) * Math.sin(0.26);
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.8, 19), whiteSteelMat);
+        brace.position.set(cx, cy, 0);
+        pylonGroup.add(brace);
+      }
+      // Glowing spire crown strip
+      const crownStrip = new THREE.Mesh(new THREE.BoxGeometry(1.4, 24, 1.4), beaconGlowMat);
+      crownStrip.position.set(30, 108, 0);
+      crownStrip.rotation.z = -0.26;
+      pylonGroup.add(crownStrip);
+      scene.add(pylonGroup);
+
+      // Fanning stay cables
+      const anchorTop = new THREE.Vector3(pylonX + 26, 98, -160);
+      const pts = [];
+      for (let i = 1; i <= 8; i++) {
+        for (const side of [-1, 1]) {
+          const dx = side === -1 ? -i * 15 : i * 19;
+          for (const sz of [-9, 9]) {
+            pts.push(anchorTop.x + (i * 0.6), anchorTop.y - i * 3.8, -160 + sz);
+            pts.push(pylonX + dx, 17.5, -160 + sz);
+          }
+        }
+      }
+      const cGeo = new THREE.BufferGeometry();
+      cGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      scene.add(new THREE.LineSegments(cGeo, cableMat));
+
+      registerCollider(pylonX + 18, -160, 10, 12, 118);
+    }
+
+    // Thu Thiem Bridge at z = -520 (graceful concrete arched viaduct)
+    {
+      const r = sampleRiver(-520);
+      const bridgeLen = r.halfWidth * 2 + 120;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(bridgeLen, 3.0, 20), bridgeDeckMat);
+      deck.position.set(r.x, 15, -520);
+      deck.castShadow = true; deck.receiveShadow = true;
+      scene.add(deck);
+      for (const side of [-1, 1]) {
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(84, 2.8, 19), bridgeDeckMat);
+        ramp.position.set(r.x + side * (bridgeLen * 0.5 + 39), 8.2, -520);
+        ramp.rotation.z = side * -0.17;
+        scene.add(ramp);
+      }
+      // Curved underside concrete piers
+      for (const px of [-68, -22, 22, 68]) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(5.5, 16, 17), concreteLightMat);
+        pier.position.set(r.x + px, 7.5, -520);
+        scene.add(pier);
+      }
+    }
+
+    // Mong Bridge over Ben Nghe Canal at (35, 435) — historic turquoise-green steel arch
+    {
+      const cz = canalCenterZ(35);
+      const g = new THREE.Group();
+      g.position.set(35, 0, cz);
+      const mongMat = new THREE.MeshStandardMaterial({ color: 0x3fa89b, roughness: 0.48, metalness: 0.45 });
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.4, 62), mongMat);
+      deck.position.y = 7.2;
+      g.add(deck);
+      for (const sx of [-4.2, 4.2]) {
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(28, 1.1, 8, 28, Math.PI), mongMat);
+        arch.rotation.y = Math.PI / 2;
+        arch.scale.set(1.0, 0.42, 1);
+        arch.position.set(sx, 7.2, 0);
+        g.add(arch);
+      }
+      scene.add(g);
+    }
+
+    // =========================================================================
+    // 7. INSTANCED URBAN SPRAWL, TREES, STREETLAMPS & CLOUDS (60 FPS)
+    // =========================================================================
+    const dummy = new THREE.Object3D();
+    const tmpColor = new THREE.Color();
+
+    // Building buckets
+    const shophouses = [];
+    const roofs = [];
+    const apartments = [];
+    const skyscrapers = [];
+    const trees = [];
+    const lamps = [];
+
+    const shopPalette = [
+      '#f2d8b3', '#e8c49b', '#f2e8d5', '#e3a88a', '#c9d9cc',
+      '#d9e2ea', '#f0c784', '#e8d0c5', '#d9c6b0', '#f5ede0',
+    ];
+    const roofPalette = ['#b85233', '#c7643a', '#a6472c', '#d16e42', '#9e533c'];
+    const aptPalette = ['#e8e0d4', '#ded7cb', '#f0ebe3', '#cfd6d9', '#e6d3be', '#d9d0c1'];
+    const glassPalette = ['#8dbad6', '#6da1c2', '#a8cbe0', '#6389a6', '#83b5b8', '#c0d6e4'];
+
+    // District generation across (-1250..1250, -1450..1250)
+    for (let i = 0; i < 6500; i++) {
+      const x = randRange(-1220, 1280);
+      const z = randRange(-1450, 1220);
+
+      if (isInWater(x, z, 22)) continue;
+      if (inPark(x, z, 10)) continue;
+      if (isOnBoulevard(x, z)) continue;
+      if (inExclusion(x, z, 10)) continue;
+
+      const r = sampleRiver(z);
+      const onEastBank = x > r.x + r.halfWidth;
+      const distD1 = Math.hypot(x - (-40), z - 90);
+      const distLM = Math.hypot(x - 90, z - (-920));
+      const distTT = Math.hypot(x - 420, z - (-120));
+
+      // Keep skyscrapers clustered tightly around District 1, Binh Thanh & Thu Thiem
+      const highRiseScore = Math.max(
+        1 - distD1 / 380,
+        1 - distLM / 260,
+        onEastBank ? (1 - distTT / 280) * 0.85 : 0
+      );
+
+      const roll = rand();
+      if (highRiseScore > 0.25 && roll < highRiseScore * 0.36 && skyscrapers.length < 270) {
+        const w = randRange(16, 28);
+        const d = randRange(16, 28);
+        const h = clamp(randRange(48, 152) * (0.65 + highRiseScore * 0.52), 45, 158);
+        skyscrapers.push({ x, z, w, d, h, rot: rand() < 0.5 ? 0 : Math.PI * 0.08 });
+        if (h > 55) registerCollider(x, z, w * 0.52, d * 0.52, h);
+      } else if (roll < 0.34 && apartments.length < 1050) {
+        const w = randRange(13, 24);
+        const d = randRange(12, 22);
+        const h = randRange(18, 46);
+        apartments.push({ x, z, w, d, h, rot: (Math.floor(rand() * 4) * Math.PI) / 2 });
+        if (h > 28) registerCollider(x, z, w * 0.5, d * 0.5, h);
+      } else if (shophouses.length < 1850) {
+        const w = randRange(7, 13);
+        const d = randRange(10, 18);
+        const h = randRange(7, 16);
+        const rot = (Math.floor(rand() * 4) * Math.PI) / 2;
+        shophouses.push({ x, z, w, d, h, rot });
+        if (rand() < 0.78) {
+          roofs.push({ x, z, w: w + 0.8, d: d + 0.8, h: randRange(2.4, 4.2), baseY: h, rot });
+        }
+      }
+    }
+
+    // Build InstancedMesh helper
+    function makeInstancedBox(list, mat, palette, castShadow = false) {
+      if (!list.length) return null;
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        dummy.position.set(b.x, b.h * 0.5 + 0.6, b.z);
+        dummy.rotation.set(0, b.rot || 0, 0);
+        dummy.scale.set(b.w, b.h, b.d);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(palette[Math.floor(rand() * palette.length)]);
+        mesh.setColorAt(i, tmpColor);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      scene.add(mesh);
+      return mesh;
+    }
+
+    const skyInstMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: skyTex.map,
+      emissiveMap: skyTex.emissiveMap,
+      emissive: new THREE.Color(0xffdfa3),
+      emissiveIntensity: MOODS[0].emissiveIntensity,
+      metalness: 0.62,
+      roughness: 0.22,
+    });
+    emissiveCityMats.push(skyInstMat);
+
+    const aptInstMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: aptTex.map,
+      emissiveMap: aptTex.emissiveMap,
+      emissive: new THREE.Color(0xffd79e),
+      emissiveIntensity: MOODS[0].emissiveIntensity,
+      roughness: 0.72,
+      metalness: 0.08,
+    });
+    emissiveCityMats.push(aptInstMat);
+
+    const shopInstMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: shopTex.map,
+      emissiveMap: shopTex.emissiveMap,
+      emissive: new THREE.Color(0xffca7a),
+      emissiveIntensity: MOODS[0].emissiveIntensity,
+      roughness: 0.78,
+      metalness: 0.05,
+    });
+    emissiveCityMats.push(shopInstMat);
+
+    makeInstancedBox(skyscrapers, skyInstMat, glassPalette, true);
+    makeInstancedBox(apartments, aptInstMat, aptPalette, true);
+    makeInstancedBox(shophouses, shopInstMat, shopPalette, false);
+
+    // --- District 1 Glowing Neon Billboards & Rooftop Neon Accent Bars ---
+    function makeNeonAtlas() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 512;
+      const ctx = c.getContext('2d');
+      const signs = [
+        { bg: '#160918', border: '#ff3b7c', glow: '#ff6ca2', title: 'SÀI GÒN ★',      sub: 'DISTRICT 1 · SKYLINE', fg: '#ffe9f0' },
+        { bg: '#071824', border: '#29f0ff', glow: '#78f7ff', title: 'CÀ PHÊ SỮA ĐÁ',  sub: 'ROASTED IN SAIGON',    fg: '#e6fdff' },
+        { bg: '#1f0d06', border: '#ffae2b', glow: '#ffd670', title: 'PHỞ SÀI GÒN',     sub: 'OPEN LATE · 24H',      fg: '#fff5d9' },
+        { bg: '#081b18', border: '#28f0a4', glow: '#84ffd0', title: 'DISTRICT 1 · Q1', sub: 'NGUYỄN HUỆ · BẾN NGHÉ', fg: '#e8fff6' },
+        { bg: '#1b0726', border: '#c65cff', glow: '#e09eff', title: 'NGUYỄN HUỆ',      sub: 'WALKING STREET PLAZA', fg: '#f8ebff' },
+        { bg: '#210a10', border: '#ff5247', glow: '#ff8a80', title: 'BẾN THÀNH NIGHT', sub: 'MARKET & BAZAAR',      fg: '#ffecea' },
+        { bg: '#06152b', border: '#45b6ff', glow: '#99d6ff', title: 'BITEXCO SKY',     sub: 'HELIPAD · 262M',       fg: '#eaf6ff' },
+        { bg: '#211404', border: '#ffd23f', glow: '#ffe88a', title: 'VIỆT NAM ★',      sub: 'PEARL OF THE ORIENT',  fg: '#fffbe6' },
+      ];
+      const cw = 256, ch = 256;
+      signs.forEach((s, idx) => {
+        const col = idx % 4;
+        const row = Math.floor(idx / 4);
+        const x = col * cw;
+        const y = row * ch;
+        ctx.fillStyle = s.bg;
+        ctx.fillRect(x, y, cw, ch);
+
+        // Glowing double neon border
+        ctx.strokeStyle = s.border;
+        ctx.shadowColor = s.glow;
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(x + 14, y + 14, cw - 28, ch - 28);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = s.fg;
+        ctx.strokeRect(x + 26, y + 26, cw - 52, ch - 52);
+
+        // Crisp stylized typography
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = s.fg;
+        ctx.shadowColor = s.glow;
+        ctx.shadowBlur = 16;
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText(s.title, x + cw / 2, y + ch * 0.44);
+
+        ctx.fillStyle = s.glow;
+        ctx.shadowBlur = 8;
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText(s.sub, x + cw / 2, y + ch * 0.65);
+
+        // Horizontal neon accent bar
+        ctx.fillStyle = s.border;
+        ctx.fillRect(x + 48, y + ch * 0.78, cw - 96, 5);
+        ctx.shadowBlur = 0;
+      });
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const neonAtlasTex = makeNeonAtlas();
+    const neonBarPalette = [0x33f0ff, 0xff3f85, 0xffcf45, 0x38f2aa, 0xb866ff];
+    const d1BillboardTargets = [];
+    for (const b of skyscrapers) {
+      if (b.x > -360 && b.x < 175 && b.z > -260 && b.z < 360) {
+        d1BillboardTargets.push(b);
+      }
+    }
+    for (let i = 0; i < apartments.length && d1BillboardTargets.length < 44; i++) {
+      const b = apartments[i];
+      if (b.x > -340 && b.x < 130 && b.z > -120 && b.z < 320 && b.h > 24) {
+        d1BillboardTargets.push(b);
+      }
+    }
+
+    // Mount glowing neon billboards flush on District 1 towers
+    const maxBillboards = Math.min(36, d1BillboardTargets.length);
+    for (let i = 0; i < maxBillboards; i++) {
+      const b = d1BillboardTargets[i];
+      const cellIdx = i % 8;
+      const col = cellIdx % 4;
+      const row = Math.floor(cellIdx / 4);
+      const tileUV = [
+        [col / 4, 1 - (row + 1) / 2],
+        [(col + 1) / 4, 1 - (row + 1) / 2],
+        [col / 4, 1 - row / 2],
+        [(col + 1) / 4, 1 - row / 2],
+      ];
+      const bw = Math.min(b.w * 0.96, 18);
+      const bh = bw * 0.56;
+      const pGeo = new THREE.PlaneGeometry(bw, bh);
+      const uvAttr = pGeo.attributes.uv;
+      // PlaneGeometry default vertex order: TL(0), TR(1), BL(2), BR(3)
+      uvAttr.setXY(0, tileUV[2][0], tileUV[2][1]);
+      uvAttr.setXY(1, tileUV[3][0], tileUV[3][1]);
+      uvAttr.setXY(2, tileUV[0][0], tileUV[0][1]);
+      uvAttr.setXY(3, tileUV[1][0], tileUV[1][1]);
+      uvAttr.needsUpdate = true;
+
+      const mat = new THREE.MeshBasicMaterial({
+        map: neonAtlasTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+      });
+      neonMaterials.push({ mat, baseOp: 0.98, dayOp: 0.28, phase: i * 0.53 });
+
+      const face = i % 2 === 0 ? 1 : -1;
+      const sign = new THREE.Mesh(pGeo, mat);
+      const onX = i % 4 < 2;
+      const sy = b.h > 65 ? b.h * 0.72 : b.h + bh * 0.52 + 0.8;
+      if (onX) {
+        sign.position.set(b.x + Math.sin(b.rot || 0) * face * (b.d * 0.5 + 0.5), sy, b.z + Math.cos(b.rot || 0) * face * (b.d * 0.5 + 0.5));
+        sign.rotation.y = (b.rot || 0) + (face > 0 ? 0 : Math.PI);
+      } else {
+        sign.position.set(b.x + Math.cos(b.rot || 0) * face * (b.w * 0.5 + 0.5), sy, b.z - Math.sin(b.rot || 0) * face * (b.w * 0.5 + 0.5));
+        sign.rotation.y = (b.rot || 0) + (face > 0 ? Math.PI / 2 : -Math.PI / 2);
+      }
+      scene.add(sign);
+
+      // Rooftop neon accent rim bar on prominent D1 skyscrapers
+      if (b.h > 52 && i < 24) {
+        const barColor = neonBarPalette[i % neonBarPalette.length];
+        const barMat = new THREE.MeshBasicMaterial({ color: barColor, transparent: true, opacity: 0.35 });
+        neonMaterials.push({ mat: barMat, baseOp: 0.95, dayOp: 0.14, phase: i * 0.77 });
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.7, 1.45, b.d + 0.7), barMat);
+        bar.position.set(b.x, b.h + 1.0, b.z);
+        bar.rotation.y = b.rot || 0;
+        scene.add(bar);
+      }
+    }
+
+    // Pitched terracotta roofs instanced mesh
+    if (roofs.length) {
+      const rGeo = new THREE.ConeGeometry(0.72, 1, 4);
+      rGeo.rotateY(Math.PI / 4);
+      const rMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.04 });
+      const rMesh = new THREE.InstancedMesh(rGeo, rMat, roofs.length);
+      rMesh.receiveShadow = true;
+      for (let i = 0; i < roofs.length; i++) {
+        const b = roofs[i];
+        dummy.position.set(b.x, b.baseY + b.h * 0.5 + 0.55, b.z);
+        dummy.rotation.set(0, b.rot, 0);
+        dummy.scale.set(b.w, b.h, b.d);
+        dummy.updateMatrix();
+        rMesh.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(roofPalette[Math.floor(rand() * roofPalette.length)]);
+        rMesh.setColorAt(i, tmpColor);
+      }
+      rMesh.instanceMatrix.needsUpdate = true;
+      if (rMesh.instanceColor) rMesh.instanceColor.needsUpdate = true;
+      scene.add(rMesh);
+    }
+
+    // Tropical trees across parks, Nguyen Hue, boulevards, riverbanks & islands
+    // Multi-tiered canopy puffs give tall hero trees rich overlapping silhouettes in 1 draw call
+    const canopyPuffs = [];
+    function pushTree(x, z, s, multiTier = false) {
+      trees.push({ x, z, s });
+      canopyPuffs.push({ x, y: 0.6 + 6.0 * s, z, sx: s * randRange(0.92, 1.28), sy: s * randRange(0.76, 1.12), sz: s * randRange(0.92, 1.28) });
+      if (multiTier) {
+        const extra = s > 2.2 ? 2 : 1;
+        for (let k = 0; k < extra; k++) {
+          const ang = randRange(0, Math.PI * 2);
+          const off = s * randRange(1.2, 2.2);
+          canopyPuffs.push({
+            x: x + Math.cos(ang) * off,
+            y: 0.6 + (7.6 + k * 1.6) * s,
+            z: z + Math.sin(ang) * off,
+            sx: s * randRange(0.68, 0.98),
+            sy: s * randRange(0.58, 0.85),
+            sz: s * randRange(0.68, 0.98),
+          });
+        }
+      }
+    }
+
+    function addTreeCluster(cx, cz, count, spread, minS, maxS, multiTier = true) {
+      for (let i = 0; i < count; i++) {
+        const a = randRange(0, Math.PI * 2);
+        const rad = Math.sqrt(rand()) * spread;
+        const tx = cx + Math.cos(a) * rad;
+        const tz = cz + Math.sin(a) * rad;
+        if (inExclusion(tx, tz, -8) || isInWater(tx, tz, 6)) continue;
+        pushTree(tx, tz, randRange(minS, maxS), multiTier);
+      }
+    }
+
+    // 1. Inside parks: dense mid-height greenery + tall heritage canopy tree clusters
+    for (const p of PARKS) {
+      const count = p.name === 'Paris Commune Plaza' ? 50 : 195;
+      for (let i = 0; i < count; i++) {
+        const tx = p.x + randRange(-p.rx + 8, p.rx - 8);
+        const tz = p.z + randRange(-p.rz + 8, p.rz - 8);
+        if (inExclusion(tx, tz, -6) || isInWater(tx, tz, 6)) continue;
+        pushTree(tx, tz, randRange(1.0, 1.75), false);
+      }
+      // Tall heritage tropical tree clusters (16–27m tall)
+      const clusterCount = p.name === 'Paris Commune Plaza' ? 3 : 6;
+      for (let c = 0; c < clusterCount; c++) {
+        const cx = p.x + randRange(-p.rx * 0.65, p.rx * 0.65);
+        const cz = p.z + randRange(-p.rz * 0.65, p.rz * 0.65);
+        addTreeCluster(cx, cz, 9, 20, 1.75, 3.2, true);
+      }
+    }
+
+    // 2. River islands
+    for (const isl of ISLANDS) {
+      for (let i = 0; i < 95; i++) {
+        const a = randRange(0, Math.PI * 2);
+        const rad = Math.sqrt(rand()) * 0.85;
+        const tx = isl.x + Math.cos(a) * isl.rx * rad;
+        const tz = isl.z + Math.sin(a) * isl.rz * rad;
+        pushTree(tx, tz, randRange(1.1, 2.0), i % 4 === 0);
+      }
+    }
+
+    // 3. Grand tall tree clusters flanking Nguyen Hue Walking Street (-125,60) -> (95,115)
+    for (let t = 0; t <= 12; t++) {
+      const f = t / 12;
+      const fx = lerp(-122, 90, f);
+      const fz = lerp(60, 115, f);
+      for (const side of [-1, 1]) {
+        const offZ = side * randRange(18, 23);
+        const isHero = t % 2 === 0;
+        pushTree(fx, fz + offZ, isHero ? randRange(1.85, 2.55) : randRange(1.45, 1.95), isHero);
+        if (isHero) {
+          pushTree(fx + randRange(-5.5, 5.5), fz + offZ + side * randRange(3.5, 6.5), randRange(1.65, 2.25), true);
+        }
+      }
+    }
+    // Framing clusters near City Hall & Bach Dang Wharf
+    addTreeCluster(-115, 36, 7, 14, 1.7, 2.45, true);
+    addTreeCluster(-105, 86, 7, 14, 1.7, 2.45, true);
+    addTreeCluster(112, 92, 8, 16, 1.8, 2.6, true);
+    addTreeCluster(110, 145, 8, 16, 1.8, 2.5, true);
+
+    // Riverfront tree alleys & lamps
+    for (let z = -1150; z <= 950; z += 36) {
+      const r = sampleRiver(z);
+      pushTree(r.x - r.halfWidth - 14, z, randRange(1.0, 1.55), z % 144 === 0);
+      pushTree(r.x + r.halfWidth + 18, z, randRange(1.05, 1.65), z % 144 === 0);
+      if (z % 72 === 0) {
+        lamps.push({ x: r.x - r.halfWidth - 7, z });
+        lamps.push({ x: r.x + r.halfWidth + 7, z });
+      }
+    }
+
+    // 4. Scattered neighborhood greenery
+    for (let i = 0; i < 820; i++) {
+      const tx = randRange(-1180, 1220);
+      const tz = randRange(-1380, 1180);
+      if (isInWater(tx, tz, 10) || inExclusion(tx, tz, 0)) continue;
+      if (isOnBoulevard(tx, tz)) continue;
+      pushTree(tx, tz, randRange(0.85, 1.45), false);
+    }
+
+    if (trees.length) {
+      const trunkGeo = new THREE.CylinderGeometry(0.42, 0.72, 5.2, 5);
+      const canopyGeo = new THREE.DodecahedronGeometry(3.8, 0);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.92 });
+      const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.02 });
+      const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
+      const canopyMesh = new THREE.InstancedMesh(canopyGeo, canopyMat, canopyPuffs.length);
+      const foliagePalette = ['#2d6b36', '#3a8440', '#4f9e4a', '#235930', '#5eaa4c', '#2f7846', '#46913d'];
+      for (let i = 0; i < trees.length; i++) {
+        const tr = trees[i];
+        dummy.position.set(tr.x, 0.6 + 2.4 * tr.s, tr.z);
+        dummy.rotation.set(0, rand() * 6.28, 0);
+        dummy.scale.set(tr.s * 0.92, tr.s, tr.s * 0.92);
+        dummy.updateMatrix();
+        trunkMesh.setMatrixAt(i, dummy.matrix);
+      }
+      for (let i = 0; i < canopyPuffs.length; i++) {
+        const cp = canopyPuffs[i];
+        dummy.position.set(cp.x, cp.y, cp.z);
+        dummy.rotation.set(rand() * 0.4, rand() * 6.28, rand() * 0.4);
+        dummy.scale.set(cp.sx, cp.sy, cp.sz);
+        dummy.updateMatrix();
+        canopyMesh.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(foliagePalette[Math.floor(rand() * foliagePalette.length)]);
+        canopyMesh.setColorAt(i, tmpColor);
+      }
+      trunkMesh.instanceMatrix.needsUpdate = true;
+      canopyMesh.instanceMatrix.needsUpdate = true;
+      if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true;
+      scene.add(trunkMesh);
+      scene.add(canopyMesh);
+    }
+
+    // Streetlamps along boulevards & riverside
+    for (let x = -540; x <= 90; x += 64) {
+      lamps.push({ x, z: 285 - 12 });
+      lamps.push({ x, z: 285 + 12 });
+      lamps.push({ x, z: 40 - 10 });
+    }
+    if (lamps.length) {
+      const poleMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.24, 9, 5), new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.5, metalness: 0.6 }), lamps.length);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffdf9e });
+      lampGlowMats.push(bulbMat);
+      const bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.65, 6, 5), bulbMat, lamps.length);
+      for (let i = 0; i < lamps.length; i++) {
+        const l = lamps[i];
+        dummy.position.set(l.x, 5.1, l.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        poleMesh.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(l.x, 9.7, l.z);
+        dummy.updateMatrix();
+        bulbMesh.setMatrixAt(i, dummy.matrix);
+      }
+      poleMesh.instanceMatrix.needsUpdate = true;
+      bulbMesh.instanceMatrix.needsUpdate = true;
+      scene.add(poleMesh);
+      scene.add(bulbMesh);
+    }
+
+    // Drifting Cumulus Clouds (180 soft puffed clusters at y = 265..430)
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: MOODS[0].cloudTint.clone(),
+      roughness: 1.0,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const CLOUD_COUNT = 165;
+    const cloudData = [];
+    const cloudMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), cloudMat, CLOUD_COUNT);
+    for (let i = 0; i < 33; i++) {
+      const cx = randRange(-1700, 1700);
+      const cz = randRange(-1850, 1650);
+      const cy = randRange(270, 425);
+      const drift = randRange(4.5, 9.5);
+      for (let j = 0; j < 5; j++) {
+        const ox = randRange(-42, 42);
+        const oz = randRange(-30, 30);
+        const oy = randRange(-7, 10);
+        const sx = randRange(28, 62);
+        const sy = randRange(12, 24);
+        const sz = randRange(24, 52);
+        cloudData.push({ x: cx + ox, y: cy + oy, z: cz + oz, sx, sy, sz, drift });
+      }
+    }
+    scene.add(cloudMesh);
+
+    function updateClouds(dt) {
+      for (let i = 0; i < cloudData.length; i++) {
+        const c = cloudData[i];
+        c.x += c.drift * dt;
+        if (c.x > 1950) c.x = -1950;
+        dummy.position.set(c.x, c.y, c.z);
+        dummy.rotation.set(0, i * 0.4, 0);
+        dummy.scale.set(c.sx, c.sy, c.sz);
+        dummy.updateMatrix();
+        cloudMesh.setMatrixAt(i, dummy.matrix);
+      }
+      cloudMesh.instanceMatrix.needsUpdate = true;
+    }
+    updateClouds(0);
+
+    // =========================================================================
+    // 8. LIVING CITY DETAILS — CARS, RIVER BOATS & SOARING WHITE BIRDS
+    // =========================================================================
+    const CAR_COUNT = 220;
+    const carData = [];
+    const carMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(2.1, 1.35, 4.3),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      CAR_COUNT
+    );
+    const carPalette = ['#ffedd0', '#d9483b', '#f2bd4e', '#4d8bc4', '#f7f7f7', '#55c7a2', '#ff8266'];
+    const roadPaths = [
+      { axis: 'x', pos: 285, min: -600, max: 95, y: 1.4 },
+      { axis: 'x', pos: 40, min: -650, max: 90, y: 1.4 },
+      { axis: 'x', pos: -160, min: -250, max: 460, y: 17.9 }, // Ba Son bridge traffic
+      { axis: 'x', pos: -520, min: -160, max: 520, y: 16.9 }, // Thu Thiem bridge traffic
+      { axis: 'z', pos: -150, min: -650, max: 380, y: 1.4 },
+      { axis: 'z', pos: -340, min: -620, max: 350, y: 1.4 },
+      { axis: 'z', pos: 105, min: -1000, max: 360, y: 1.4 },
+    ];
+    for (let i = 0; i < CAR_COUNT; i++) {
+      const path = roadPaths[i % roadPaths.length];
+      const dir = i % 2 === 0 ? 1 : -1;
+      const laneOff = dir * 4.2;
+      carData.push({
+        path, dir, laneOff,
+        t: randRange(path.min, path.max),
+        speed: randRange(16, 30),
+      });
+      tmpColor.set(carPalette[Math.floor(rand() * carPalette.length)]);
+      carMesh.setColorAt(i, tmpColor);
+    }
+    if (carMesh.instanceColor) carMesh.instanceColor.needsUpdate = true;
+    scene.add(carMesh);
+
+    function updateCars(dt) {
+      for (let i = 0; i < CAR_COUNT; i++) {
+        const c = carData[i];
+        c.t += c.speed * c.dir * dt;
+        if (c.t > c.path.max) c.t = c.path.min;
+        if (c.t < c.path.min) c.t = c.path.max;
+        if (c.path.axis === 'x') {
+          dummy.position.set(c.t, c.path.y, c.path.pos + c.laneOff);
+          dummy.rotation.set(0, c.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+        } else {
+          dummy.position.set(c.path.pos + c.laneOff, c.path.y, c.t);
+          dummy.rotation.set(0, c.dir > 0 ? 0 : Math.PI, 0);
+        }
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        carMesh.setMatrixAt(i, dummy.matrix);
+      }
+      carMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // River barges / tourist boats along Saigon River curve
+    const BOAT_COUNT = 24;
+    const boatData = [];
+    const boatHullMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(6.5, 2.2, 20),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 }),
+      BOAT_COUNT
+    );
+    const boatCabinMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(4.4, 2.4, 9.5),
+      new THREE.MeshStandardMaterial({ color: 0xf4eee4, roughness: 0.6 }),
+      BOAT_COUNT
+    );
+    const wakeMat = new THREE.MeshBasicMaterial({ color: 0xe6f8ff, transparent: true, opacity: 0.42 });
+    const boatWakeMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.5, 28), wakeMat, BOAT_COUNT);
+    const boatPalette = ['#2f4f6b', '#b84b39', '#3d7c6c', '#57463e', '#d99e3b'];
+
+    for (let i = 0; i < BOAT_COUNT; i++) {
+      boatData.push({
+        z: randRange(-1450, 1250),
+        dir: i % 2 === 0 ? 1 : -1,
+        lane: randRange(-0.52, 0.52),
+        speed: randRange(9, 17),
+      });
+      tmpColor.set(boatPalette[Math.floor(rand() * boatPalette.length)]);
+      boatHullMesh.setColorAt(i, tmpColor);
+    }
+    if (boatHullMesh.instanceColor) boatHullMesh.instanceColor.needsUpdate = true;
+    scene.add(boatHullMesh);
+    scene.add(boatCabinMesh);
+    scene.add(boatWakeMesh);
+
+    function updateBoats(dt) {
+      for (let i = 0; i < BOAT_COUNT; i++) {
+        const b = boatData[i];
+        b.z += b.speed * b.dir * dt;
+        if (b.z > 1350) b.z = -1550;
+        if (b.z < -1550) b.z = 1350;
+        const r = sampleRiver(b.z);
+        const bx = r.x + b.lane * r.halfWidth;
+        const heading = Math.atan2(r.dx * b.dir, b.dir);
+        dummy.position.set(bx, 0.85, b.z);
+        dummy.rotation.set(0, heading, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        boatHullMesh.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(bx, 2.9, b.z);
+        dummy.updateMatrix();
+        boatCabinMesh.setMatrixAt(i, dummy.matrix);
+
+        // Wake behind boat
+        const wz = b.z - b.dir * 20;
+        const wx = bx - r.dx * b.dir * 20;
+        dummy.position.set(wx, 0.14, wz);
+        dummy.rotation.set(-Math.PI / 2, 0, -heading);
+        dummy.updateMatrix();
+        boatWakeMesh.setMatrixAt(i, dummy.matrix);
+      }
+      boatHullMesh.instanceMatrix.needsUpdate = true;
+      boatCabinMesh.instanceMatrix.needsUpdate = true;
+      boatWakeMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Small flocks of distant white birds soaring near parks & river
+    const BIRD_COUNT = 44;
+    const birdFlocks = [
+      { cx: 210, cy: 74, cz: -880, r: 95 },
+      { cx: -530, cy: 62, cz: 40, r: 85 },
+      { cx: 225, cy: 56, cz: 140, r: 105 },
+      { cx: -210, cy: 84, cz: -120, r: 80 },
+    ];
+    const birdData = [];
+    const birdWingGeo = new THREE.PlaneGeometry(3.4, 0.9, 2, 1);
+    const birdUniforms = { uTime: { value: 0 } };
+    const birdMat = new THREE.ShaderMaterial({
+      uniforms: birdUniforms,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        uniform float uTime;
+        void main() {
+          vec3 p = position;
+          float id = float(gl_InstanceID);
+          p.y += abs(p.x) * sin(uTime * 7.5 + id * 1.7) * 0.45;
+          vec4 wp = modelMatrix * instanceMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        void main() {
+          gl_FragColor = vec4(0.98, 0.96, 0.92, 1.0);
+        }
+      `,
+    });
+    const birdMesh = new THREE.InstancedMesh(birdWingGeo, birdMat, BIRD_COUNT);
+    for (let i = 0; i < BIRD_COUNT; i++) {
+      const f = birdFlocks[i % birdFlocks.length];
+      birdData.push({
+        flock: f,
+        angle: randRange(0, Math.PI * 2),
+        speed: randRange(0.22, 0.36),
+        radius: f.r * randRange(0.55, 1.15),
+        yOff: randRange(-10, 14),
+      });
+    }
+    scene.add(birdMesh);
+
+    function updateBirds(dt, elapsed) {
+      birdUniforms.uTime.value = elapsed;
+      for (let i = 0; i < BIRD_COUNT; i++) {
+        const b = birdData[i];
+        b.angle += b.speed * dt;
+        const bx = b.flock.cx + Math.cos(b.angle) * b.radius;
+        const bz = b.flock.cz + Math.sin(b.angle) * b.radius;
+        const by = b.flock.cy + b.yOff + Math.sin(elapsed * 0.8 + i) * 3.2;
+        dummy.position.set(bx, by, bz);
+        dummy.rotation.set(Math.PI / 2, 0, b.angle);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        birdMesh.setMatrixAt(i, dummy.matrix);
+      }
+      birdMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Reactive flocks of Saigon pigeons (120 pigeons across 6 plazas/landmarks)
+    const PIGEON_COUNT = 120;
+    const pigeonFlocks = [
+      { cx: -210, cy: 26, cz: -85,  r: 34, scatter: 0 }, // Notre-Dame / Paris Commune Square
+      { cx: -310, cy: 28, cz: 315,  r: 36, scatter: 0 }, // Ben Thanh Market square
+      { cx: -25,  cy: 22, cz: 92,   r: 40, scatter: 0 }, // Nguyen Hue Walking Street
+      { cx: -135, cy: 26, cz: 48,   r: 30, scatter: 0 }, // City Hall Plaza
+      { cx: 112,  cy: 24, cz: 118,  r: 38, scatter: 0 }, // Bach Dang Riverfront
+      { cx: -535, cy: 32, cz: 42,   r: 42, scatter: 0 }, // Tao Dan Park
+    ];
+    const pigeonData = [];
+    const pigeonGeo = new THREE.PlaneGeometry(1.9, 0.72, 2, 1);
+    const pigeonUniforms = { uTime: { value: 0 } };
+    const pigeonMat = new THREE.ShaderMaterial({
+      uniforms: pigeonUniforms,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float id = float(gl_InstanceID);
+          float flap = sin(uTime * 15.5 + id * 2.1) * 0.36;
+          p.y += abs(p.x) * (0.14 + flap);
+          vec4 wp = modelMatrix * instanceMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        void main() {
+          // Stylized slate-blue/grey pigeon plumage with dark wingbars & lighter body
+          float ax = abs(vUv.x - 0.5) * 2.0;
+          vec3 body = vec3(0.56, 0.61, 0.67);
+          vec3 bar  = vec3(0.24, 0.27, 0.32);
+          float wingBar = smoothstep(0.42, 0.58, ax) * (1.0 - smoothstep(0.76, 0.90, ax));
+          vec3 col = mix(body, bar, wingBar * 0.75 + smoothstep(0.84, 1.0, ax) * 0.65);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const pigeonMesh = new THREE.InstancedMesh(pigeonGeo, pigeonMat, PIGEON_COUNT);
+    for (let i = 0; i < PIGEON_COUNT; i++) {
+      const f = pigeonFlocks[i % pigeonFlocks.length];
+      pigeonData.push({
+        flock: f,
+        angle: randRange(0, Math.PI * 2),
+        speed: randRange(0.75, 1.35),
+        radius: f.r * randRange(0.32, 1.05),
+        yOff: randRange(-6, 12),
+        scatterDir: randRange(0, Math.PI * 2),
+        scale: randRange(0.85, 1.25),
+      });
+    }
+    scene.add(pigeonMesh);
+
+    function updatePigeons(dt, elapsed) {
+      pigeonUniforms.uTime.value = elapsed;
+      for (const f of pigeonFlocks) {
+        const dEagle = Math.hypot(state.x - f.cx, state.y - f.cy, state.z - f.cz);
+        if (dEagle < 68) {
+          f.scatter = Math.min(1.0, f.scatter + dt * 2.8);
+        } else {
+          f.scatter = Math.max(0.0, f.scatter - dt * 0.42);
+        }
+      }
+      for (let i = 0; i < PIGEON_COUNT; i++) {
+        const b = pigeonData[i];
+        const sc = b.flock.scatter;
+        b.angle += b.speed * (1.0 + sc * 1.85) * dt;
+        const rad = b.radius + sc * 34.0;
+        const bx = b.flock.cx + Math.cos(b.angle) * rad + Math.cos(b.scatterDir) * sc * 18.0;
+        const bz = b.flock.cz + Math.sin(b.angle) * rad + Math.sin(b.scatterDir) * sc * 18.0;
+        const by = b.flock.cy + b.yOff + sc * (18.0 + (i % 5) * 3.5) + Math.sin(elapsed * 2.2 + i) * 1.8;
+        dummy.position.set(bx, by, bz);
+        dummy.rotation.set(Math.PI / 2, 0, b.angle + Math.sin(elapsed * 3.0 + i) * 0.1);
+        dummy.scale.setScalar(b.scale);
+        dummy.updateMatrix();
+        pigeonMesh.setMatrixAt(i, dummy.matrix);
+      }
+      pigeonMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Eagle perch spots matching exact Landmark 81 & Bitexco geometry
+    const PERCH_SPOTS = [
+      {
+        id: 'bitexco-heli',
+        name: 'Bitexco Helipad',
+        sub: 'Cantilevered 52nd-floor helipad overlooking Saigon',
+        x: -15 + Math.sin(0.45) * 26,
+        y: 150.6,
+        z: 230 + Math.cos(0.45) * 26,
+        lookYaw: -0.45,
+        captureRadius: 15,
+        promptRadius: 68,
+      },
+      {
+        id: 'bitexco-crown',
+        name: 'Bitexco Crown Terrace',
+        sub: 'Lotus-bud pinnacle above District 1',
+        x: -15,
+        y: 232.6,
+        z: 229,
+        lookYaw: 0.35,
+        captureRadius: 14,
+        promptRadius: 68,
+      },
+      {
+        id: 'landmark81-summit',
+        name: 'Landmark 81 Summit',
+        sub: 'Base of the spire · 343m above Ho Chi Minh City',
+        x: 90,
+        y: 343.0,
+        z: -920,
+        lookYaw: Math.PI - 0.15,
+        captureRadius: 18,
+        promptRadius: 75,
+      },
+    ];
+
+    const perchMarkers = [];
+    for (const ps of PERCH_SPOTS) {
+      const mMat = new THREE.MeshBasicMaterial({
+        color: 0x72f0e0,
+        transparent: true,
+        opacity: 0.25,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.8, 28), mMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(ps.x, ps.y - 0.35, ps.z);
+      scene.add(ring);
+      perchMarkers.push({ ps, ring, mat: mMat });
+    }
+
+    // =========================================================================
+    // 9. PLAYABLE GOLDEN-BROWN EAGLE & MULTI-SEGMENT WING ANIMATION
+    // =========================================================================
+    const eagleGroup = new THREE.Group();
+    eagleGroup.rotation.order = 'YXZ';
+
+    const eagleBodyGroup = new THREE.Group();
+    eagleGroup.add(eagleBodyGroup);
+
+    const darkFeatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.72, metalness: 0.08 });
+    const midFeatherMat = new THREE.MeshStandardMaterial({ color: 0x5c3820, roughness: 0.68, metalness: 0.08 });
+    const lightWingMat = new THREE.MeshStandardMaterial({ color: 0x7a4e2c, roughness: 0.64, metalness: 0.08 });
+    const whiteHeadMat = new THREE.MeshStandardMaterial({ color: 0xf4eee2, roughness: 0.62, metalness: 0.04 });
+    const goldBeakMat = new THREE.MeshStandardMaterial({ color: 0xf2b938, roughness: 0.35, metalness: 0.25 });
+    const darkTipMat = new THREE.MeshStandardMaterial({ color: 0x22150d, roughness: 0.78 });
+
+    // Aerodynamic torso (oriented along local -Z forward)
+    const torso = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.75, 10), darkFeatherMat);
+    torso.rotation.x = Math.PI / 2;
+    torso.scale.set(1.12, 1.0, 0.76);
+    torso.castShadow = true;
+    eagleBodyGroup.add(torso);
+
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.68, 10, 8), midFeatherMat);
+    chest.scale.set(1.06, 0.78, 1.48);
+    chest.position.set(0, -0.04, -0.62);
+    chest.castShadow = true;
+    eagleBodyGroup.add(chest);
+
+    // Head, white collar, golden crown, eyes & curved hooked yellow beak
+    const eagleHeadGroup = new THREE.Group();
+    eagleHeadGroup.position.set(0, 0.14, -1.35);
+    eagleBodyGroup.add(eagleHeadGroup);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 0.72, 10), whiteHeadMat);
+    neck.rotation.x = Math.PI / 2 - 0.15;
+    neck.position.set(0, 0.02, 0.18);
+    eagleHeadGroup.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), whiteHeadMat);
+    head.scale.set(0.95, 0.86, 1.25);
+    head.position.set(0, 0.10, -0.20);
+    head.castShadow = true;
+    eagleHeadGroup.add(head);
+
+    // Golden-eagle nape accent
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc9964a, roughness: 0.65 }));
+    crown.scale.set(0.92, 0.55, 1.15);
+    crown.position.set(0, 0.24, -0.10);
+    eagleHeadGroup.add(crown);
+
+    // Curved hooked beak
+    const beakBase = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.46, 6), goldBeakMat);
+    beakBase.rotation.x = -Math.PI / 2 - 0.08;
+    beakBase.position.set(0, 0.06, -0.64);
+    eagleHeadGroup.add(beakBase);
+    const beakHook = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 5), goldBeakMat);
+    beakHook.rotation.x = Math.PI - 0.35;
+    beakHook.position.set(0, -0.05, -0.84);
+    eagleHeadGroup.add(beakHook);
+
+    // Sharp eyes
+    for (const sx of [-0.21, 0.21]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), darkTipMat);
+      eye.position.set(sx, 0.15, -0.34);
+      eagleHeadGroup.add(eye);
+    }
+
+    // Tucked talons under body (extend downward when perched)
+    const eagleTalons = [];
+    for (const sx of [-0.24, 0.24]) {
+      const talon = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 5), goldBeakMat);
+      talon.rotation.x = Math.PI / 2 + 0.25;
+      talon.position.set(sx, -0.36, 0.72);
+      eagleBodyGroup.add(talon);
+      eagleTalons.push(talon);
+    }
+
+    // Articulated 2-segment wings (left = -X, right = +X)
+    function buildWing(side) {
+      const innerPivot = new THREE.Group();
+      innerPivot.position.set(side * 0.52, 0.12, -0.32);
+
+      const innerWing = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.14, 1.38), darkFeatherMat);
+      innerWing.position.set(side * 1.07, 0, 0.12);
+      innerWing.castShadow = true;
+      innerPivot.add(innerWing);
+
+      // Leading edge shoulder contour
+      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 0.45), lightWingMat);
+      shoulder.position.set(side * 1.02, 0.04, -0.45);
+      innerPivot.add(shoulder);
+
+      // Secondary trailing feathers
+      for (let i = 0; i < 4; i++) {
+        const f = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.65), midFeatherMat);
+        f.position.set(side * (0.38 + i * 0.48), -0.02, 0.85);
+        innerPivot.add(f);
+      }
+
+      // Outer wing segment pivoted at wrist
+      const outerPivot = new THREE.Group();
+      outerPivot.position.set(side * 2.08, 0.02, 0.05);
+      innerPivot.add(outerPivot);
+
+      const outerWing = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.10, 1.05), midFeatherMat);
+      outerWing.position.set(side * 0.88, 0, 0.15);
+      outerWing.castShadow = true;
+      outerPivot.add(outerWing);
+
+      // 6 splayed primary finger feathers
+      const primaries = [];
+      for (let i = 0; i < 6; i++) {
+        const fp = new THREE.Group();
+        fp.position.set(side * 1.7, 0, -0.22 + i * 0.18);
+        const feather = new THREE.Mesh(new THREE.BoxGeometry(1.05 - i * 0.08, 0.045, 0.18), darkTipMat);
+        feather.position.set(side * (0.50 - i * 0.04), 0, 0);
+        feather.castShadow = true;
+        fp.add(feather);
+        fp.rotation.y = side * (0.28 - i * 0.16);
+        outerPivot.add(fp);
+        primaries.push(fp);
+      }
+
+      return { innerPivot, outerPivot, primaries };
+    }
+
+    const leftWing = buildWing(-1);
+    const rightWing = buildWing(1);
+    eagleBodyGroup.add(leftWing.innerPivot);
+    eagleBodyGroup.add(rightWing.innerPivot);
+
+    // Fanned tail feathers
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(0, 0.06, 1.18);
+    eagleBodyGroup.add(tailGroup);
+    const tailFeathers = [];
+    for (let i = -3; i <= 3; i++) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 1.48), i === 0 ? whiteHeadMat : darkFeatherMat);
+      f.position.set(i * 0.12, 0, 0.68);
+      f.rotation.y = i * 0.11;
+      f.castShadow = true;
+      tailGroup.add(f);
+      tailFeathers.push({ mesh: f, idx: i });
+    }
+
+    eagleGroup.scale.setScalar(1.28);
+    scene.add(eagleGroup);
+
+    // =========================================================================
+    // 10. THERMALS (8 SWIRLING UPDRAFT COLUMNS) & 14 LANDMARK BEACONS
+    // =========================================================================
+    const THERMALS = [
+      { x: 165, z: -860, r: 42, h: 360 }, // Landmark 81
+      { x: 115, z: 220, r: 36, h: 240 },  // Bitexco / Wharf
+      { x: 240, z: -115, r: 38, h: 240 }, // Ba Son Bridge
+      { x: -540, z: 40, r: 44, h: 220 },  // Tao Dan Park
+      { x: -460, z: 345, r: 40, h: 200 }, // 23/9 Park
+      { x: 385, z: 130, r: 44, h: 230 },  // Thu Thiem Riverfront
+      { x: 270, z: -480, r: 38, h: 230 }, // Thu Thiem Bridge
+      { x: 35, z: 435, r: 34, h: 200 },   // Mong Bridge
+    ];
+
+    const thermalVisuals = [];
+    const thermalRibbonMat = new THREE.MeshBasicMaterial({
+      color: 0xffe49c,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const thermalRingMat = new THREE.MeshBasicMaterial({
+      color: 0x99f2e4,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+
+    for (const th of THERMALS) {
+      const tg = new THREE.Group();
+      tg.position.set(th.x, 0, th.z);
+      const col = new THREE.Mesh(
+        new THREE.CylinderGeometry(th.r * 0.72, th.r * 0.45, th.h, 16, 1, true),
+        thermalRibbonMat
+      );
+      col.position.y = th.h * 0.5;
+      tg.add(col);
+
+      const rings = [];
+      for (let i = 0; i < 4; i++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(th.r * 0.58, 0.7, 6, 28), thermalRingMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = (i / 4) * th.h;
+        tg.add(ring);
+        rings.push(ring);
+      }
+      scene.add(tg);
+      thermalVisuals.push({ data: th, group: tg, rings });
+    }
+
+    // 14 Scenic Landmark Discovery Beacons
+    const LANDMARKS = [
+      { id: 'bitexco',     name: 'Bitexco Helipad',          vn: 'Tháp Bitexco',                desc: 'Lotus-shaped icon rising 262m above District 1',       x: -15,  y: 165, z: 255 },
+      { id: 'nguyenhue',   name: 'Nguyen Hue Promenade',     vn: 'Phố đi bộ Nguyễn Huệ',       desc: 'Saigon’s sunlit pedestrian heart lined with fountains', x: -15,  y: 42,  z: 90  },
+      { id: 'cityhall',    name: 'Ho Chi Minh City Hall',    vn: 'UBND TP.HCM',                 desc: 'French colonial butter-yellow civic jewel',            x: -150, y: 58,  z: 45  },
+      { id: 'benthanh',    name: 'Ben Thanh Market',         vn: 'Chợ Bến Thành',               desc: 'Historic clock tower and terracotta bazaar roofs',     x: -310, y: 52,  z: 285 },
+      { id: 'notredame',   name: 'Notre-Dame Cathedral',     vn: 'Nhà thờ Đức Bà Sài Gòn',      desc: 'Twin red-brick bell towers facing Paris Commune',      x: -230, y: 82,  z: -120},
+      { id: 'palace',      name: 'Independence Palace',      vn: 'Dinh Độc Lập',                desc: 'Mid-century landmark framed by emerald lawns',         x: -340, y: 55,  z: -20 },
+      { id: 'bason',       name: 'Ba Son Bridge',            vn: 'Cầu Ba Son',                  desc: 'Asymmetrical white cable-stayed dragon pylon',         x: 220,  y: 95,  z: -160},
+      { id: 'thuthiem',    name: 'Thu Thiem Bridge',         vn: 'Cầu Thủ Thiêm',               desc: 'Graceful arched crossing connecting Binh Thanh',       x: 270,  y: 55,  z: -520},
+      { id: 'landmark81',  name: 'Landmark 81 Spire',        vn: 'Landmark 81',                 desc: 'Vietnam’s tallest supertall piercing the sky',         x: 90,   y: 345, z: -920},
+      { id: 'vinhomes',    name: 'Vinhomes Central Park',    vn: 'Công viên Vinhomes',          desc: 'Expansive green riverfront sanctuary below the spire', x: 215,  y: 48,  z: -900},
+      { id: 'mongbridge',  name: 'Mong Bridge & Canal',      vn: 'Cầu Mống',                    desc: 'Century-old turquoise steel arch over Ben Nghe',       x: 35,   y: 36,  z: 435 },
+      { id: 'taodan',      name: 'Tao Dan Park',             vn: 'Công viên Tao Đàn',           desc: 'Canopy of ancient tropical trees in the city core',    x: -540, y: 52,  z: 40  },
+      { id: 'park239',     name: '23/9 Park',                vn: 'Công viên 23/9',              desc: 'Leafy green corridor flanking Ben Thanh square',       x: -460, y: 45,  z: 345 },
+      { id: 'riverfront',  name: 'Thu Thiem Riverfront',     vn: 'Bờ sông Thủ Thiêm',           desc: 'Sweeping east-bank vista facing the D1 skyline',       x: 385,  y: 65,  z: 130 },
+    ];
+
+    const beaconUndiscMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.88 });
+    const beaconDiscMat = new THREE.MeshBasicMaterial({ color: 0x4dd9a4, transparent: true, opacity: 0.36 });
+    const beamUndiscMat = new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const beamDiscMat = new THREE.MeshBasicMaterial({ color: 0x4dd9a4, transparent: true, opacity: 0.04, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+
+    const beaconMeshes = [];
+    for (const lm of LANDMARKS) {
+      lm.discovered = false;
+      const g = new THREE.Group();
+      g.position.set(lm.x, lm.y, lm.z);
+
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(13.5, 0.72, 10, 36), beaconUndiscMat.clone());
+      g.add(outerRing);
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(9.6, 0.36, 8, 28), beaconUndiscMat.clone());
+      g.add(innerRing);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 3.8, 120, 12, 1, true), beamUndiscMat.clone());
+      beam.position.y = 48;
+      g.add(beam);
+
+      scene.add(g);
+      beaconMeshes.push({ lm, group: g, outerRing, innerRing, beam });
+    }
+
+    // Golden discovery burst particles
+    const BURST_COUNT = 64;
+    const burstGeo = new THREE.BufferGeometry();
+    const burstPositions = new Float32Array(BURST_COUNT * 3);
+    const burstVels = [];
+    for (let i = 0; i < BURST_COUNT; i++) {
+      burstPositions[i * 3 + 1] = -9999;
+      burstVels.push(new THREE.Vector3());
+    }
+    burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPositions, 3));
+    const burstPoints = new THREE.Points(
+      burstGeo,
+      new THREE.PointsMaterial({ color: 0xffe49c, size: 3.4, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    scene.add(burstPoints);
+    let burstLife = 0;
+
+    function triggerBurst(pos) {
+      burstLife = 1.4;
+      for (let i = 0; i < BURST_COUNT; i++) {
+        burstPositions[i * 3] = pos.x;
+        burstPositions[i * 3 + 1] = pos.y;
+        burstPositions[i * 3 + 2] = pos.z;
+        const a = randRange(0, Math.PI * 2);
+        const e = randRange(-0.5, 1.0);
+        const sp = randRange(18, 56);
+        burstVels[i].set(Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp, Math.sin(a) * Math.cos(e) * sp);
+      }
+      burstGeo.attributes.position.needsUpdate = true;
+    }
+
+    // 3D Wind Speed Streaks (visible during dives & high speed)
+    const STREAK_COUNT = 48;
+    const streakPositions = new Float32Array(STREAK_COUNT * 6);
+    const streakOffsets = [];
+    for (let i = 0; i < STREAK_COUNT; i++) {
+      streakOffsets.push({
+        x: randRange(-18, 18),
+        y: randRange(-10, 10),
+        z: randRange(-55, -6),
+        len: randRange(4.5, 11),
+        speed: randRange(1.2, 2.0),
+      });
+    }
+    const streakGeo = new THREE.BufferGeometry();
+    streakGeo.setAttribute('position', new THREE.BufferAttribute(streakPositions, 3));
+    const streakMat = new THREE.LineBasicMaterial({ color: 0xfff6e3, transparent: true, opacity: 0.0, depthWrite: false });
+    const speedStreaks = new THREE.LineSegments(streakGeo, streakMat);
+    camera.add(speedStreaks);
+    scene.add(camera);
+
+    function updateSpeedStreaks(dt, intensity) {
+      streakMat.opacity = intensity * 0.42;
+      if (intensity < 0.02) return;
+      for (let i = 0; i < STREAK_COUNT; i++) {
+        const s = streakOffsets[i];
+        s.z += (65 + intensity * 120) * s.speed * dt;
+        if (s.z > 2) {
+          s.z = randRange(-65, -26);
+          s.x = randRange(-19, 19);
+          s.y = randRange(-11, 11);
+        }
+        const idx = i * 6;
+        streakPositions[idx] = s.x;
+        streakPositions[idx + 1] = s.y;
+        streakPositions[idx + 2] = s.z;
+        streakPositions[idx + 3] = s.x;
+        streakPositions[idx + 4] = s.y;
+        streakPositions[idx + 5] = s.z - s.len * (0.7 + intensity);
+      }
+      streakGeo.attributes.position.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 11. PROCEDURAL WEB AUDIO API SOUNDSCAPE
+    // =========================================================================
+    let audioCtx = null;
+    let audioMaster = null;
+    let windFilter = null;
+    let windGain = null;
+    let noiseBuffer = null;
+    let audioMuted = false;
+    let nextCryTime = 16;
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        audioMaster = audioCtx.createGain();
+        audioMaster.gain.value = audioMuted ? 0 : 0.72;
+        audioMaster.connect(audioCtx.destination);
+
+        // Pink-ish noise buffer (2 seconds looped)
+        const sr = audioCtx.sampleRate;
+        const len = sr * 2;
+        noiseBuffer = audioCtx.createBuffer(1, len, sr);
+        const data = noiseBuffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.950 * b2 + w * 0.048;
+          data[i] = (b0 + b1 + b2 + w * 0.14) * 1.4;
+        }
+
+        // Dynamic rushing wind ambience
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        src.loop = true;
+        windFilter = audioCtx.createBiquadFilter();
+        windFilter.type = 'bandpass';
+        windFilter.frequency.value = 340;
+        windFilter.Q.value = 0.9;
+        windGain = audioCtx.createGain();
+        windGain.gain.value = 0.0;
+        src.connect(windFilter);
+        windFilter.connect(windGain);
+        windGain.connect(audioMaster);
+        src.start();
+      } catch (err) {
+        // Ignore if Web Audio unavailable
+      }
+    }
+
+    function playFlapSound(vol = 0.28) {
+      if (!audioCtx || audioMuted || !noiseBuffer) return;
+      const now = audioCtx.currentTime;
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(520, now);
+      filter.frequency.exponentialRampToValueAtTime(160, now + 0.34);
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      src.connect(filter); filter.connect(gain); gain.connect(audioMaster);
+      src.start(now, Math.random() * 0.8, 0.42);
+    }
+
+    function playEagleCry() {
+      if (!audioCtx || audioMuted) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc.frequency.setValueAtTime(2400, now);
+      osc.frequency.exponentialRampToValueAtTime(1750, now + 0.55);
+      osc.frequency.exponentialRampToValueAtTime(1250, now + 1.15);
+      osc2.frequency.setValueAtTime(2415, now);
+      osc2.frequency.exponentialRampToValueAtTime(1760, now + 0.55);
+      osc2.frequency.exponentialRampToValueAtTime(1235, now + 1.15);
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2200, now);
+      filter.Q.value = 2.8;
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+      osc.connect(filter); osc2.connect(filter);
+      filter.connect(gain); gain.connect(audioMaster);
+      osc.start(now); osc2.start(now);
+      osc.stop(now + 1.3); osc2.stop(now + 1.3);
+    }
+
+    function playDiscoveryChime(allDone = false) {
+      if (!audioCtx || audioMuted) return;
+      const now = audioCtx.currentTime;
+      const notes = allDone ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const st = now + i * 0.085;
+        gain.gain.setValueAtTime(0.001, st);
+        gain.gain.linearRampToValueAtTime(0.14, st + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, st + 1.25);
+        osc.connect(gain); gain.connect(audioMaster);
+        osc.start(st); osc.stop(st + 1.3);
+      });
+    }
+
+    function playThermalShimmer() {
+      if (!audioCtx || audioMuted) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(680, now + 0.45);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.08, now + 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      osc.connect(gain); gain.connect(audioMaster);
+      osc.start(now); osc.stop(now + 0.6);
+    }
+
+    // =========================================================================
+    // 12. FLIGHT STATE, PHYSICS, CONTROLS, CAMERAS & MOOD SWITCHING
+    // =========================================================================
+    const SPAWN = { x: 68, y: 175, z: 425, yaw: 0.28, pitch: -0.04, speed: 36 };
+    const state = {
+      started: false,
+      x: SPAWN.x,
+      y: SPAWN.y,
+      z: SPAWN.z,
+      yaw: SPAWN.yaw,
+      pitch: SPAWN.pitch,
+      roll: 0,
+      speed: SPAWN.speed,
+      flapTimer: 0,
+      flapCooldown: 0,
+      tuckAmount: 0,
+      inThermal: false,
+      thermalSoundCooldown: 0,
+      deflectCooldown: 0,
+      perched: false,
+      perchSpot: null,
+      perchTimer: 0,
+      perchBlend: 0,
+      perchCooldown: 0,
+      nearbyPerch: null,
+      camMode: 0, // 0 = Chase, 1 = Eagle Vision FP, 2 = Orbit
+      orbitAngle: 0.8,
+      mouseSteer: false,
+      mouseNX: 0,
+      mouseNY: 0,
+      discoveredCount: 0,
+    };
+
+    const CAM_NAMES = ['Chase Cam', 'Eagle Vision', 'Orbit Cam'];
+    const keys = new Set();
+
+    // DOM refs
+    const titleOverlay = document.getElementById('title-overlay');
+    const flyBtn = document.getElementById('fly-btn');
+    const hud = document.getElementById('hud');
+    const hudAlt = document.getElementById('hud-alt');
+    const hudSpeed = document.getElementById('hud-speed');
+    const hudLandmarks = document.getElementById('hud-landmarks');
+    const hudCam = document.getElementById('hud-cam');
+    const hudMood = document.getElementById('hud-mood');
+    const hudNearest = document.getElementById('hud-nearest');
+    const perchPrompt = document.getElementById('perch-prompt');
+    const toast = document.getElementById('toast');
+    const toastKicker = document.getElementById('toast-kicker');
+    const toastTitle = document.getElementById('toast-title');
+    const toastSub = document.getElementById('toast-sub');
+    const legend = document.getElementById('controls-legend');
+    const mouseReticle = document.getElementById('mouse-reticle');
+    const thermalGlow = document.getElementById('thermal-glow');
+    const diveVignette = document.getElementById('dive-vignette');
+    const btnPerch = document.getElementById('btn-perch');
+    const btnMouse = document.getElementById('btn-mouse');
+    const btnCam = document.getElementById('btn-cam');
+    const btnMood = document.getElementById('btn-mood');
+    const btnMute = document.getElementById('btn-mute');
+    const btnReset = document.getElementById('btn-reset');
+    const minimapCanvas = document.getElementById('minimap');
+    const mctx = minimapCanvas.getContext('2d');
+
+    let toastTimer = null;
+    function showToast(kicker, title, sub, duration = 3800) {
+      toastKicker.textContent = kicker;
+      toastTitle.textContent = title;
+      toastSub.textContent = sub;
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), duration);
+    }
+
+    function applyMood(idx) {
+      moodIndex = ((idx % MOODS.length) + MOODS.length) % MOODS.length;
+      const m = MOODS[moodIndex];
+      skyUniforms.uHorizonColor.value.copy(m.horizon);
+      skyUniforms.uMidColor.value.copy(m.mid);
+      skyUniforms.uZenithColor.value.copy(m.zenith);
+      skyUniforms.uSunDir.value.copy(m.sunDir);
+      skyUniforms.uSunColor.value.copy(m.sunColor);
+      skyUniforms.uSunGlowColor.value.copy(m.sunGlow);
+      skyUniforms.uNightFactor.value = m.nightFactor;
+      skyUniforms.uSunsetFactor.value = m.sunsetFactor;
+
+      scene.fog.color.copy(m.fogColor);
+      scene.fog.density = m.fogDensity;
+
+      dirLight.color.copy(m.dirColor);
+      dirLight.intensity = m.dirIntensity;
+      hemiLight.color.copy(m.hemiSky);
+      hemiLight.groundColor.copy(m.hemiGround);
+      hemiLight.intensity = m.hemiIntensity;
+      renderer.toneMappingExposure = m.exposure;
+
+      waterUniforms.uSunDir.value.copy(m.sunDir);
+      waterUniforms.uSunColor.value.copy(m.sunColor);
+      waterUniforms.uSunGlow.value.copy(m.sunGlow);
+      waterUniforms.uSkyHorizon.value.copy(m.horizon);
+      waterUniforms.uSkyMid.value.copy(m.mid);
+      waterUniforms.uSkyZenith.value.copy(m.zenith);
+      waterUniforms.uNightFactor.value = m.nightFactor;
+      waterUniforms.uSunsetFactor.value = m.sunsetFactor;
+      waterUniforms.uWaterDeep.value.copy(m.waterDeep);
+      waterUniforms.uWaterShallow.value.copy(m.waterShallow);
+      waterUniforms.uFogColor.value.copy(m.fogColor);
+      waterUniforms.uFogDensity.value = m.fogDensity;
+
+      cloudMat.color.copy(m.cloudTint);
+      for (const mat of emissiveCityMats) mat.emissiveIntensity = m.emissiveIntensity;
+      for (const mat of lampGlowMats) {
+        if ('emissiveIntensity' in mat) mat.emissiveIntensity = m.lampGlow;
+      }
+      for (const n of neonMaterials) {
+        n.mat.opacity = lerp(n.dayOp, n.baseOp, m.neonIntensity);
+      }
+      for (const lm of ledAccentMats) {
+        if ('emissiveIntensity' in lm) lm.emissiveIntensity = lerp(0.55, 2.4, m.neonIntensity);
+        else if ('opacity' in lm) lm.opacity = lerp(0.26, 0.92, m.neonIntensity);
+      }
+
+      hudMood.textContent = m.name;
+      rebuildEnvMap();
+    }
+
+    function startPerch(spot) {
+      if (state.perched) return;
+      state.perched = true;
+      state.perchSpot = spot;
+      state.perchTimer = 6.5;
+      state.speed = 0;
+      state.roll = 0;
+      state.pitch = 0;
+      state.flapTimer = 0;
+      state.tuckAmount = 0;
+      state.orbitAngle = spot.lookYaw + Math.PI * 0.72;
+      perchPrompt.classList.remove('visible');
+      btnPerch.style.display = '';
+      btnPerch.textContent = 'Launch [Space]';
+      btnPerch.classList.add('active');
+      playFlapSound(0.24);
+      setTimeout(() => playEagleCry(), 260);
+      showToast(`Perched · ${spot.name}`, spot.sub, 'Surveying Ho Chi Minh City · Space or P to launch', 4500);
+    }
+
+    function launchFromPerch() {
+      if (!state.perched) return;
+      const spot = state.perchSpot;
+      state.perched = false;
+      state.perchSpot = null;
+      state.perchCooldown = 5.0;
+      state.y = (spot ? spot.y : state.y) + 4.2;
+      state.pitch = 0.14;
+      state.speed = 36;
+      state.flapTimer = 0.44;
+      state.flapCooldown = 0.4;
+      btnPerch.classList.remove('active');
+      btnPerch.textContent = 'Perch [P]';
+      btnPerch.style.display = 'none';
+      playFlapSound(0.36);
+    }
+
+    function cycleCamera() {
+      state.camMode = (state.camMode + 1) % 3;
+      hudCam.textContent = CAM_NAMES[state.camMode];
+      btnCam.textContent = `Cam: ${CAM_NAMES[state.camMode].split(' ')[0]}`;
+    }
+
+    function toggleMouseSteer() {
+      state.mouseSteer = !state.mouseSteer;
+      btnMouse.classList.toggle('active', state.mouseSteer);
+      mouseReticle.classList.toggle('visible', state.mouseSteer && state.started);
+      if (state.mouseSteer) {
+        showToast('Control Mode', 'Mouse Steering Enabled', 'Move cursor away from center to bank and pitch · M to toggle', 2200);
+      }
+    }
+
+    function toggleMute() {
+      initAudio();
+      audioMuted = !audioMuted;
+      if (audioMaster) audioMaster.gain.value = audioMuted ? 0 : 0.72;
+      btnMute.textContent = audioMuted ? 'Muted' : 'Audio';
+      btnMute.classList.toggle('active', audioMuted);
+    }
+
+    function resetFlight() {
+      state.perched = false;
+      state.perchSpot = null;
+      state.perchBlend = 0;
+      state.perchCooldown = 1.0;
+      btnPerch.classList.remove('active');
+      btnPerch.style.display = 'none';
+      perchPrompt.classList.remove('visible');
+      state.x = SPAWN.x;
+      state.y = SPAWN.y;
+      state.z = SPAWN.z;
+      state.yaw = SPAWN.yaw;
+      state.pitch = SPAWN.pitch;
+      state.roll = 0;
+      state.speed = SPAWN.speed;
+      state.flapTimer = 0;
+      state.tuckAmount = 0;
+      camPosSmoothed.set(state.x + 12, state.y + 8, state.z + 24);
+      showToast('Flight Reset', 'Over Saigon River', 'Bitexco Tower straight ahead · Landmark 81 on the north horizon', 2400);
+    }
+
+    function startGame() {
+      if (state.started) return;
+      initAudio();
+      state.started = true;
+      state.x = SPAWN.x;
+      state.y = SPAWN.y;
+      state.z = SPAWN.z;
+      state.yaw = SPAWN.yaw;
+      state.pitch = SPAWN.pitch;
+      state.roll = 0;
+      state.speed = SPAWN.speed;
+      camPosSmoothed.set(state.x + 14, state.y + 8, state.z + 24);
+      titleOverlay.classList.add('hidden');
+      hud.classList.add('visible');
+      playEagleCry();
+      showToast('Free Flight', 'Welcome to Saigon', 'Soar through 14 golden beacons · Perch on Bitexco & Landmark 81 with P', 4200);
+    }
+
+    flyBtn.addEventListener('click', startGame);
+    btnPerch.addEventListener('click', () => {
+      initAudio();
+      if (state.perched) launchFromPerch();
+      else if (state.nearbyPerch) startPerch(state.nearbyPerch);
+    });
+    btnMouse.addEventListener('click', () => { initAudio(); toggleMouseSteer(); });
+    btnCam.addEventListener('click', () => { initAudio(); cycleCamera(); });
+    btnMood.addEventListener('click', () => { initAudio(); applyMood(moodIndex + 1); });
+    btnMute.addEventListener('click', toggleMute);
+    btnReset.addEventListener('click', () => { initAudio(); resetFlight(); });
+
+    window.addEventListener('keydown', (e) => {
+      const code = e.code;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
+      if (!state.started && (code === 'Enter' || code === 'Space')) {
+        startGame();
+        return;
+      }
+      initAudio();
+      if (code === 'KeyC' && !e.repeat) cycleCamera();
+      if (code === 'KeyE' && !e.repeat) applyMood(moodIndex + 1);
+      if (code === 'KeyM' && !e.repeat) toggleMouseSteer();
+      if (code === 'KeyR' && !e.repeat) resetFlight();
+      if (code === 'KeyH' && !e.repeat) {
+        legend.classList.toggle('collapsed');
+        return;
+      }
+      if (code === 'KeyP' && !e.repeat && state.started) {
+        if (state.perched) {
+          launchFromPerch();
+        } else if (state.nearbyPerch) {
+          startPerch(state.nearbyPerch);
+        }
+        return;
+      }
+      if (state.perched && !e.repeat && (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyW' || code === 'ArrowUp')) {
+        launchFromPerch();
+        return;
+      }
+      if (code === 'Space' && !e.repeat && state.flapCooldown <= 0 && state.started) {
+        state.flapTimer = 0.44;
+        state.flapCooldown = 0.36;
+        state.speed = Math.min(state.speed + 6.5, 76);
+        state.y += 1.6;
+        state.pitch = Math.min(state.pitch + 0.06, 0.72);
+        playFlapSound(0.32);
+      }
+      keys.add(code);
+    });
+
+    window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+    window.addEventListener('mousemove', (e) => {
+      state.mouseNX = (e.clientX / window.innerWidth) * 2 - 1;
+      state.mouseNY = (e.clientY / window.innerHeight) * 2 - 1;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Build initial environment reflections
+    applyMood(0);
+
+    // =========================================================================
+    // 13. MINIMAP / COMPASS RENDERING (HEADING-UP SAIGON RIVER RADAR)
+    // =========================================================================
+    function renderMinimap() {
+      const w = minimapCanvas.width;
+      const h = minimapCanvas.height;
+      const cx = w / 2, cy = h / 2, rad = w * 0.47;
+      const scale = 0.095; // ~1500m visible radius
+
+      mctx.clearRect(0, 0, w, h);
+      mctx.save();
+      mctx.beginPath();
+      mctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      mctx.clip();
+
+      // Radar background
+      mctx.fillStyle = 'rgba(20, 15, 22, 0.58)';
+      mctx.fillRect(0, 0, w, h);
+
+      // Subtle concentric rings
+      mctx.strokeStyle = 'rgba(255, 224, 178, 0.14)';
+      mctx.lineWidth = 1.5;
+      for (const f of [0.35, 0.7]) {
+        mctx.beginPath();
+        mctx.arc(cx, cy, rad * f, 0, Math.PI * 2);
+        mctx.stroke();
+      }
+
+      // Rotate world so eagle heading (-Z) always points UP
+      mctx.translate(cx, cy);
+      mctx.rotate(state.yaw);
+
+      // Draw Saigon River curve
+      mctx.beginPath();
+      for (let i = 0; i < RIVER_SAMPLES; i += 4) {
+        const pt = riverLUT[i];
+        const rx = (pt.x - state.x) * scale;
+        const rz = (pt.z - state.z) * scale;
+        if (i === 0) mctx.moveTo(rx, rz);
+        else mctx.lineTo(rx, rz);
+      }
+      mctx.strokeStyle = 'rgba(72, 188, 198, 0.55)';
+      mctx.lineWidth = 16;
+      mctx.lineCap = 'round';
+      mctx.stroke();
+
+      // Draw Ben Nghe Canal
+      mctx.beginPath();
+      for (let x = -900; x <= 180; x += 60) {
+        const rx = (x - state.x) * scale;
+        const rz = (canalCenterZ(x) - state.z) * scale;
+        if (x === -900) mctx.moveTo(rx, rz);
+        else mctx.lineTo(rx, rz);
+      }
+      mctx.lineWidth = 5;
+      mctx.stroke();
+
+      // Draw Landmark Beacons & track nearest undiscovered
+      let nearest = null;
+      let nearestDist = Infinity;
+      for (const lm of LANDMARKS) {
+        const dx = lm.x - state.x;
+        const dz = lm.z - state.z;
+        const dist = Math.hypot(dx, dz);
+        if (!lm.discovered && dist < nearestDist) {
+          nearestDist = dist;
+          nearest = { lm, dx, dz, dist };
+        }
+        const px = dx * scale;
+        const pz = dz * scale;
+        if (px * px + pz * pz < rad * rad * 0.96) {
+          mctx.beginPath();
+          mctx.arc(px, pz, lm.discovered ? 4.2 : 6.0, 0, Math.PI * 2);
+          mctx.fillStyle = lm.discovered ? '#4dd9a4' : '#ffd166';
+          mctx.fill();
+        }
+      }
+
+      // Draw arrow on compass rim toward nearest undiscovered landmark
+      if (nearest) {
+        const ang = Math.atan2(nearest.dz, nearest.dx);
+        const ax = Math.cos(ang) * (rad - 18);
+        const ay = Math.sin(ang) * (rad - 18);
+        mctx.save();
+        mctx.translate(ax, ay);
+        mctx.rotate(ang);
+        mctx.beginPath();
+        mctx.moveTo(10, 0);
+        mctx.lineTo(-7, -6);
+        mctx.lineTo(-4, 0);
+        mctx.lineTo(-7, 6);
+        mctx.closePath();
+        mctx.fillStyle = '#ffe1a3';
+        mctx.fill();
+        mctx.restore();
+        hudNearest.textContent = `${nearest.lm.name} · ${Math.round(nearest.dist)}m`;
+      } else {
+        hudNearest.textContent = 'All 14 Discovered';
+      }
+
+      // Rotating N indicator on rim
+      mctx.font = '700 18px sans-serif';
+      mctx.fillStyle = '#f6c46b';
+      mctx.textAlign = 'center';
+      mctx.textBaseline = 'middle';
+      mctx.fillText('N', 0, -rad + 18);
+
+      mctx.restore();
+
+      // Center eagle chevron pointing straight up
+      mctx.save();
+      mctx.translate(cx, cy);
+      mctx.beginPath();
+      mctx.moveTo(0, -11);
+      mctx.lineTo(8, 8);
+      mctx.lineTo(0, 4);
+      mctx.lineTo(-8, 8);
+      mctx.closePath();
+      mctx.fillStyle = '#fff9f0';
+      mctx.fill();
+      mctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      mctx.lineWidth = 1.5;
+      mctx.stroke();
+      mctx.restore();
+    }
+
+    // =========================================================================
+    // 14. MAIN ANIMATION & PHYSICS LOOP
+    // =========================================================================
+    const camPosSmoothed = new THREE.Vector3(110, 195, 510);
+    const camLookTarget = new THREE.Vector3();
+    const tmpVec = new THREE.Vector3();
+    let prevTime = performance.now();
+    let elapsed = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min((now - prevTime) / 1000, 0.05);
+      prevTime = now;
+      elapsed += dt;
+
+      // Update environment & living world
+      skyUniforms.uTime.value = elapsed;
+      waterUniforms.uTime.value = elapsed;
+      updateClouds(dt);
+      updateCars(dt);
+      updateBoats(dt);
+      updateBirds(dt, elapsed);
+      updatePigeons(dt, elapsed);
+
+      // Animate traveling LED color wave on Landmark 81 & Bitexco spires
+      const moodNeon = MOODS[moodIndex].neonIntensity;
+      for (const lr of ledSpireRings) {
+        const w = (elapsed * 1.15 - lr.phase) * 0.5;
+        const hue = (0.52 + 0.45 * Math.sin(w)) % 1.0;
+        lr.mat.color.setHSL(hue < 0 ? hue + 1 : hue, 0.92, lerp(0.72, 0.62, moodNeon));
+        lr.mat.opacity = lerp(0.32, 0.96, moodNeon) * (0.78 + 0.22 * Math.sin(elapsed * 3.8 + lr.phase));
+      }
+
+      // Subtle neon billboard shimmer at Twilight / Night Neon
+      if (moodNeon > 0.2) {
+        for (const n of neonMaterials) {
+          const base = lerp(n.dayOp, n.baseOp, moodNeon);
+          n.mat.opacity = base * (0.90 + 0.10 * Math.sin(elapsed * 2.6 + n.phase));
+        }
+      }
+
+      // Pulse perch rings when eagle approaches Bitexco or Landmark 81
+      for (const pm of perchMarkers) {
+        const dist = Math.hypot(state.x - pm.ps.x, state.y - pm.ps.y, state.z - pm.ps.z);
+        const near = dist < 180 && state.started && !state.perched;
+        pm.mat.opacity = near ? 0.52 + 0.28 * Math.sin(elapsed * 4.5) : 0.12;
+        const sc = near ? 1.0 + 0.12 * Math.sin(elapsed * 4.5) : 0.95;
+        pm.ring.scale.set(sc, sc, 1);
+      }
+
+      // Animate thermals
+      for (const tv of thermalVisuals) {
+        tv.group.rotation.y += dt * 0.48;
+        for (const ring of tv.rings) {
+          ring.position.y += dt * 36;
+          if (ring.position.y > tv.data.h) ring.position.y = 0;
+          const fade = 1 - ring.position.y / tv.data.h;
+          ring.scale.setScalar(0.8 + (1 - fade) * 0.5);
+        }
+      }
+
+      // Animate beacons & check landmark discovery
+      for (const bm of beaconMeshes) {
+        bm.outerRing.rotation.y = elapsed * 0.9;
+        bm.innerRing.rotation.x = elapsed * 1.3;
+        bm.innerRing.rotation.y = -elapsed * 1.1;
+        bm.group.position.y = bm.lm.y + Math.sin(elapsed * 2.1 + bm.lm.x * 0.05) * 1.8;
+
+        if (state.started && !bm.lm.discovered) {
+          const d = Math.hypot(state.x - bm.lm.x, state.y - bm.lm.y, state.z - bm.lm.z);
+          if (d < 25) {
+            bm.lm.discovered = true;
+            state.discoveredCount++;
+            bm.outerRing.material = beaconDiscMat;
+            bm.innerRing.material = beaconDiscMat;
+            bm.beam.material = beamDiscMat;
+            triggerBurst(bm.group.position);
+            hudLandmarks.textContent = `${state.discoveredCount} / ${LANDMARKS.length}`;
+            const allDone = state.discoveredCount === LANDMARKS.length;
+            playDiscoveryChime(allDone);
+            if (allDone) {
+              showToast('Explorer Complete', 'All 14 Landmarks Discovered!', 'You have soared across the heart of Ho Chi Minh City', 6500);
+            } else {
+              showToast(`${bm.lm.vn} · ${state.discoveredCount}/${LANDMARKS.length}`, bm.lm.name, bm.lm.desc, 4000);
+            }
+          }
+        }
+      }
+
+      // Update burst particles
+      if (burstLife > 0) {
+        burstLife -= dt;
+        const arr = burstGeo.attributes.position.array;
+        for (let i = 0; i < BURST_COUNT; i++) {
+          arr[i * 3] += burstVels[i].x * dt;
+          arr[i * 3 + 1] += burstVels[i].y * dt;
+          arr[i * 3 + 2] += burstVels[i].z * dt;
+          burstVels[i].y -= 14 * dt;
+        }
+        burstGeo.attributes.position.needsUpdate = true;
+        burstPoints.material.opacity = clamp(burstLife, 0, 1);
+      }
+
+      // --- EAGLE FLIGHT PHYSICS ---
+      state.perchCooldown = Math.max(0, state.perchCooldown - dt);
+      state.perchBlend = lerp(state.perchBlend, state.perched ? 1 : 0, Math.min(1, dt * 6.0));
+
+      if (!state.started) {
+        // Gentle cinematic autopilot orbiting over Bitexco, Saigon River & Ba Son Bridge
+        const a = elapsed * 0.12 + 0.55;
+        state.x = 60 + Math.cos(a) * 280;
+        state.z = 60 + Math.sin(a) * 290;
+        state.y = 148 + Math.sin(elapsed * 0.45) * 16;
+        // Tangent heading facing forward along orbit
+        const tx = -Math.sin(a);
+        const tz = Math.cos(a);
+        state.yaw = Math.atan2(-tx, -tz);
+        state.pitch = Math.cos(elapsed * 0.45) * 0.05;
+        state.roll = 0.24;
+        state.speed = 32;
+        state.tuckAmount = 0;
+        perchPrompt.classList.remove('visible');
+      } else if (state.perched && state.perchSpot) {
+        // Perched gracefully atop Landmark 81 or Bitexco overlooking Saigon
+        const sp = state.perchSpot;
+        state.x = lerp(state.x, sp.x, Math.min(1, dt * 5.8));
+        state.y = lerp(state.y, sp.y + 0.72, Math.min(1, dt * 5.8));
+        state.z = lerp(state.z, sp.z, Math.min(1, dt * 5.8));
+        state.yaw = lerp(state.yaw, sp.lookYaw, Math.min(1, dt * 3.5));
+        state.pitch = lerp(state.pitch, 0, Math.min(1, dt * 6.0));
+        state.roll = lerp(state.roll, 0, Math.min(1, dt * 6.0));
+        state.speed = 0;
+        state.inThermal = false;
+        thermalGlow.style.opacity = '0';
+
+        state.perchTimer -= dt;
+        const secs = Math.max(0, Math.ceil(state.perchTimer));
+        btnPerch.textContent = `Launch (${secs}s)`;
+        if (state.perchTimer <= 0) {
+          launchFromPerch();
+        }
+        if (windFilter && windGain && audioCtx) {
+          windFilter.frequency.setTargetAtTime(220, audioCtx.currentTime, 0.14);
+          windGain.gain.setTargetAtTime(0.05, audioCtx.currentTime, 0.14);
+        }
+      } else {
+        // Gather input
+        let steerYaw = 0;
+        let steerPitch = 0;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) steerYaw += 1;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) steerYaw -= 1;
+        if (keys.has('KeyW') || keys.has('ArrowUp')) steerPitch -= 1; // Pitch down (dive)
+        if (keys.has('KeyS') || keys.has('ArrowDown')) steerPitch += 1; // Pitch up (climb)
+
+        if (state.mouseSteer) {
+          const dead = 0.09;
+          const mx = Math.abs(state.mouseNX) > dead ? (state.mouseNX - Math.sign(state.mouseNX) * dead) / (1 - dead) : 0;
+          const my = Math.abs(state.mouseNY) > dead ? (state.mouseNY - Math.sign(state.mouseNY) * dead) / (1 - dead) : 0;
+          steerYaw = clamp(steerYaw - mx * 1.15, -1.25, 1.25);
+          steerPitch = clamp(steerPitch - my * 1.05, -1.15, 1.15);
+        }
+
+        const isTucking = keys.has('ShiftLeft') || keys.has('ShiftRight');
+        state.tuckAmount = lerp(state.tuckAmount, isTucking ? 1 : 0, Math.min(1, dt * 6.5));
+        state.flapCooldown = Math.max(0, state.flapCooldown - dt);
+        state.deflectCooldown = Math.max(0, state.deflectCooldown - dt);
+        state.thermalSoundCooldown = Math.max(0, state.thermalSoundCooldown - dt);
+
+        if (keys.has('Space') && state.flapCooldown <= 0) {
+          state.flapTimer = 0.44;
+          state.flapCooldown = 0.42;
+          state.speed = Math.min(state.speed + 5.0, 76);
+          state.y += 1.4;
+          playFlapSound(0.26);
+        }
+
+        // Yaw & Bank roll (right-hand rule: +roll tilts left wing down for +yaw left turn)
+        state.yaw += steerYaw * 1.38 * dt;
+        const targetRoll = clamp(steerYaw * 0.62, -0.78, 0.78);
+        state.roll = lerp(state.roll, targetRoll, Math.min(1, dt * 5.2));
+
+        // Pitch with gentle self-leveling when neutral
+        if (Math.abs(steerPitch) > 0.01) {
+          state.pitch = clamp(state.pitch + steerPitch * 1.05 * dt, -0.82, 0.78);
+        } else {
+          state.pitch = lerp(state.pitch, -0.02, Math.min(1, dt * 1.4));
+        }
+
+        // Momentum-based energy flight: diving accelerates, climbing trades speed for height
+        const cruiseSpeed = lerp(36, 68, state.tuckAmount);
+        const gravityAccel = -Math.sin(state.pitch) * 38;
+        state.speed += gravityAccel * dt;
+        state.speed = lerp(state.speed, cruiseSpeed, Math.min(1, dt * (isTucking ? 1.8 : 0.92)));
+        state.speed = clamp(state.speed, 19, 86);
+
+        // Velocity forward along (-Z) rotated by YXZ
+        const cp = Math.cos(state.pitch);
+        const vx = -Math.sin(state.yaw) * cp * state.speed;
+        const vy = Math.sin(state.pitch) * state.speed;
+        const vz = -Math.cos(state.yaw) * cp * state.speed;
+
+        state.x += vx * dt;
+        state.y += vy * dt;
+        state.z += vz * dt;
+
+        // Slight dive gravity drop when tucking
+        if (isTucking && state.pitch > -0.15) {
+          state.y -= 5.2 * dt;
+        }
+
+        // Wing flap lift impulse
+        if (state.flapTimer > 0) {
+          state.flapTimer = Math.max(0, state.flapTimer - dt);
+          state.y += Math.sin((state.flapTimer / 0.44) * Math.PI) * 18 * dt;
+        }
+
+        // Check proximity to Landmark 81 & Bitexco perch spots
+        let bestPerch = null;
+        let bestPerchDist = Infinity;
+        for (const ps of PERCH_SPOTS) {
+          const dXZ = Math.hypot(state.x - ps.x, state.z - ps.z);
+          const dY = Math.abs(state.y - ps.y);
+          const d3 = Math.hypot(dXZ, dY);
+          if (d3 < ps.promptRadius && d3 < bestPerchDist) {
+            bestPerchDist = d3;
+            bestPerch = ps;
+          }
+          // Gentle auto-perch when gliding calmly over pad
+          if (state.perchCooldown <= 0 && !isTucking && dXZ < ps.captureRadius && dY < 14) {
+            startPerch(ps);
+            break;
+          }
+        }
+        state.nearbyPerch = bestPerch;
+        if (!state.perched && bestPerch) {
+          perchPrompt.innerHTML = `Press <strong>P</strong> to Perch &middot; ${bestPerch.name}`;
+          perchPrompt.classList.add('visible');
+          btnPerch.style.display = '';
+          btnPerch.textContent = 'Perch [P]';
+          btnPerch.classList.remove('active');
+        } else if (!state.perched) {
+          perchPrompt.classList.remove('visible');
+          btnPerch.style.display = 'none';
+        }
+
+        // Thermal updraft boost check
+        let hitThermal = false;
+        for (const th of THERMALS) {
+          const d = Math.hypot(state.x - th.x, state.z - th.z);
+          if (d < th.r && state.y < th.h + 15) {
+            hitThermal = true;
+            state.y += 42 * dt;
+            state.pitch = lerp(state.pitch, 0.22, Math.min(1, dt * 2.5));
+            state.speed = Math.min(state.speed + 10 * dt, 62);
+            if (state.thermalSoundCooldown <= 0) {
+              playThermalShimmer();
+              state.thermalSoundCooldown = 1.6;
+            }
+            break;
+          }
+        }
+        state.inThermal = hitThermal;
+        thermalGlow.style.opacity = hitThermal ? '1' : '0';
+
+        // Soft terrain / water floor cushion (never crash or get stuck)
+        if (state.y < 7.5) {
+          state.y = 7.5;
+          if (state.pitch < 0.08) state.pitch = lerp(state.pitch, 0.14, Math.min(1, dt * 6.5));
+          if (state.deflectCooldown <= 0) {
+            playFlapSound(0.22);
+            state.deflectCooldown = 0.7;
+          }
+        }
+        if (state.y > 465) {
+          state.y = 465;
+          state.pitch = Math.min(state.pitch, -0.05);
+        }
+
+        // Soft building collision deflection using spatial hash grid
+        if (!state.perched) {
+          const cx = Math.floor(state.x / HASH_CELL);
+          const cz = Math.floor(state.z / HASH_CELL);
+          const key = (cx + 100) * 1000 + (cz + 100);
+          const nearby = collisionHash.get(key);
+          if (nearby) {
+            const pad = 5.5;
+            for (let i = 0; i < nearby.length; i++) {
+              const col = nearby[i];
+              if (state.y < col.h + 4) {
+                const dx = state.x - col.x;
+                const dz = state.z - col.z;
+                if (Math.abs(dx) < col.hw + pad && Math.abs(dz) < col.hd + pad) {
+                  const penX = col.hw + pad - Math.abs(dx);
+                  const penZ = col.hd + pad - Math.abs(dz);
+                  if (state.y > col.h - 10) {
+                    state.y = col.h + 4.5;
+                    state.pitch = Math.max(state.pitch, 0.12);
+                  } else if (penX < penZ) {
+                    state.x += Math.sign(dx || 1) * (penX + 1.5);
+                  } else {
+                    state.z += Math.sign(dz || 1) * (penZ + 1.5);
+                  }
+                  if (state.deflectCooldown <= 0) {
+                    playFlapSound(0.25);
+                    state.deflectCooldown = 0.65;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Soft outer airspace boundary turn-back (> 1480m from city center)
+        const distCenter = Math.hypot(state.x - 40, state.z - (-180));
+        if (distCenter > 1480) {
+          const backYaw = Math.atan2(-(40 - state.x), -(-180 - state.z));
+          let diff = backYaw - state.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          state.yaw += diff * dt * 1.4;
+        }
+
+        // Periodic distant majestic eagle cry
+        nextCryTime -= dt;
+        if (nextCryTime <= 0) {
+          playEagleCry();
+          nextCryTime = randRange(24, 42);
+        }
+
+        // Update dynamic rushing wind ambience
+        if (windFilter && windGain && audioCtx) {
+          const spdNorm = clamp((state.speed - 18) / 62, 0, 1);
+          windFilter.frequency.setTargetAtTime(240 + spdNorm * 780 + (hitThermal ? 240 : 0), audioCtx.currentTime, 0.08);
+          windGain.gain.setTargetAtTime(0.08 + spdNorm * 0.24 + (hitThermal ? 0.06 : 0), audioCtx.currentTime, 0.1);
+        }
+      }
+
+      // Position & orient eagle model
+      eagleGroup.position.set(state.x, state.y, state.z);
+      eagleGroup.rotation.set(state.pitch, state.yaw, state.roll);
+
+      // --- MULTI-SEGMENT PROCEDURAL WING & TAIL ANIMATION ---
+      const flapPhase = state.flapTimer > 0 ? (1 - state.flapTimer / 0.44) * Math.PI * 2 : 0;
+      const glideFlutter = Math.sin(elapsed * 4.5) * 0.032;
+      const tuck = state.tuckAmount;
+      const pb = state.perchBlend;
+
+      // Body upright stance & gentle breathing bob while perched
+      eagleBodyGroup.rotation.x = lerp(0, 0.56, pb);
+      eagleBodyGroup.position.y = lerp(
+        state.flapTimer > 0 ? -Math.sin(flapPhase) * 0.18 : Math.sin(elapsed * 1.8) * 0.04,
+        0.52 + Math.sin(elapsed * 2.2) * 0.03,
+        pb
+      );
+
+      // Gently survey Ho Chi Minh City with eagle head when perched
+      eagleHeadGroup.rotation.y = pb > 0.05 ? Math.sin(elapsed * 0.9) * 0.42 * pb : 0;
+      eagleHeadGroup.rotation.x = lerp(0, -0.45, pb);
+
+      // Extend talons downward cleanly while perched
+      for (const talon of eagleTalons) {
+        talon.rotation.x = lerp(Math.PI / 2 + 0.25, Math.PI, pb);
+        talon.position.y = lerp(-0.36, -0.72, pb);
+        talon.position.z = lerp(0.72, 0.48, pb);
+      }
+
+      const innerFlap = lerp(state.flapTimer > 0 ? Math.sin(flapPhase) * 0.56 : 0.10 + glideFlutter, -1.08, pb);
+      const outerFlap = lerp(state.flapTimer > 0 ? Math.sin(flapPhase - 0.72) * 0.62 : 0.08 - glideFlutter * 0.5, -0.18, pb);
+      const innerSweep = lerp(lerp(0.04, 0.68, tuck), 1.24, pb);
+      const outerSweep = lerp(lerp(0.06, 0.42, tuck), 0.25, pb);
+
+      leftWing.innerPivot.rotation.z = -innerFlap;
+      leftWing.innerPivot.rotation.y = -innerSweep;
+      leftWing.outerPivot.rotation.z = -outerFlap;
+      leftWing.outerPivot.rotation.y = -outerSweep;
+
+      rightWing.innerPivot.rotation.z = innerFlap;
+      rightWing.innerPivot.rotation.y = innerSweep;
+      rightWing.outerPivot.rotation.z = outerFlap;
+      rightWing.outerPivot.rotation.y = outerSweep;
+
+      // Splay primary tips during glide, fold tightly during dive tuck or perch
+      for (let i = 0; i < leftWing.primaries.length; i++) {
+        const spread = lerp(lerp(0.28 - i * 0.15, -0.05, tuck), -0.10, pb);
+        leftWing.primaries[i].rotation.y = -spread;
+        rightWing.primaries[i].rotation.y = spread;
+      }
+
+      // Dynamic tail pitch & spread stabilization
+      const tailSpread = lerp(lerp(1.0 + Math.abs(state.roll) * 0.45 + Math.max(0, state.pitch) * 0.5, 0.58, tuck), 0.48, pb);
+      tailGroup.rotation.x = lerp(clamp(-state.pitch * 0.45, -0.25, 0.25), -0.22, pb);
+      tailGroup.rotation.z = -state.roll * 0.28;
+      for (const tf of tailFeathers) {
+        tf.mesh.rotation.y = tf.idx * 0.11 * tailSpread;
+      }
+
+      // --- CAMERA UPDATE ---
+      const speedNorm = state.perched ? 0 : clamp((state.speed - 30) / 48, 0, 1);
+      const targetFOV = state.perched ? 58 : lerp(62, 82, Math.max(state.tuckAmount * 0.9, speedNorm * 0.85));
+      camera.fov = lerp(camera.fov, targetFOV, Math.min(1, dt * 5.0));
+      camera.updateProjectionMatrix();
+
+      diveVignette.style.opacity = state.started && !state.perched ? String(speedNorm * 0.72) : '0';
+      updateSpeedStreaks(dt, state.started && !state.perched ? clamp(speedNorm - 0.15, 0, 1) : 0);
+
+      if (state.perched && state.perchSpot) {
+        // Sweeping panoramic orbit overlooking Saigon from the perch
+        eagleBodyGroup.visible = true;
+        state.orbitAngle += dt * 0.22;
+        const desiredPos = tmpVec.set(
+          state.x + Math.sin(state.orbitAngle) * 18.5,
+          state.y + 4.8,
+          state.z + Math.cos(state.orbitAngle) * 18.5
+        );
+        camPosSmoothed.lerp(desiredPos, Math.min(1, dt * 3.8));
+        camera.position.copy(camPosSmoothed);
+        camera.lookAt(state.x, state.y + 1.2, state.z);
+      } else if (state.camMode === 1 && state.started) {
+        // First-Person Eagle Vision (hide head/torso close to camera so zero clipping)
+        eagleBodyGroup.visible = false;
+        const cp = Math.cos(state.pitch);
+        const fx = -Math.sin(state.yaw) * cp;
+        const fy = Math.sin(state.pitch);
+        const fz = -Math.cos(state.yaw) * cp;
+        camera.position.set(state.x + fx * 1.8, state.y + 0.5 + fy * 1.8, state.z + fz * 1.8);
+        camLookTarget.set(state.x + fx * 40, state.y + fy * 40, state.z + fz * 40);
+        camera.lookAt(camLookTarget);
+        camera.rotateZ(state.roll * 0.35);
+      } else if (state.camMode === 2 && state.started) {
+        // Cinematic Orbit Cam
+        eagleBodyGroup.visible = true;
+        state.orbitAngle += dt * 0.35;
+        const desiredPos = tmpVec.set(
+          state.x + Math.sin(state.orbitAngle) * 16,
+          state.y + 5.2,
+          state.z + Math.cos(state.orbitAngle) * 16
+        );
+        camPosSmoothed.lerp(desiredPos, Math.min(1, dt * 4.5));
+        camera.position.copy(camPosSmoothed);
+        camera.lookAt(state.x, state.y + 0.5, state.z);
+      } else {
+        // Dynamic Chase Cam (also used on Title Screen)
+        eagleBodyGroup.visible = true;
+        const distBack = state.started ? lerp(13.8, 17.2, state.tuckAmount) : 14.5;
+        const heightUp = state.started ? lerp(4.2, 3.2, state.tuckAmount) : 4.5;
+        const desiredPos = tmpVec.set(
+          state.x + Math.sin(state.yaw) * distBack,
+          state.y + heightUp - Math.sin(state.pitch) * 4.8,
+          state.z + Math.cos(state.yaw) * distBack
+        );
+        camPosSmoothed.lerp(desiredPos, Math.min(1, dt * (state.started ? 6.2 : 3.2)));
+        camera.position.copy(camPosSmoothed);
+        camLookTarget.set(
+          state.x - Math.sin(state.yaw) * 14,
+          state.y + Math.sin(state.pitch) * 9 + 0.6,
+          state.z - Math.cos(state.yaw) * 14
+        );
+        camera.lookAt(camLookTarget);
+      }
+
+      // Snap directional shadow camera target to 10m grid around eagle for crisp citywide shadows
+      const snapX = Math.round(state.x / 10) * 10;
+      const snapZ = Math.round(state.z / 10) * 10;
+      const sunDir = MOODS[moodIndex].sunDir;
+      dirLight.target.position.set(snapX, 0, snapZ);
+      dirLight.position.set(snapX + sunDir.x * 520, sunDir.y * 520, snapZ + sunDir.z * 520);
+      skyDome.position.set(camera.position.x, 0, camera.position.z);
+
+      // Update HUD telemetry & circular compass minimap
+      if (state.started) {
+        hudAlt.textContent = String(Math.round(state.y));
+        hudSpeed.textContent = String(Math.round(state.speed * 3.4));
+        renderMinimap();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
